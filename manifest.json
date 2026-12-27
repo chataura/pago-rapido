@@ -1,0 +1,10 @@
+{
+  "name": "Pago Rápido",
+  "short_name": "Pago Rápido",
+  "start_url": "/pago-rapido/",
+  "scope": "/pago-rapido/",
+  "display": "standalone",
+  "background_color": "#FFE600",
+  "theme_color": "#FFE600",
+  "orientation": "portrait"
+}
