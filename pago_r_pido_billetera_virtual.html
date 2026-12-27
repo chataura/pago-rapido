@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pago Rápido · Billetera Virtual</title>
+
+  <!-- Fonts: Plus Jakarta Sans + Inter (Proxima Nova fallback stack) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Proxima Nova"', '"Plus Jakarta Sans"', '"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            pr: {
+              yellow: '#FFE600',
+              yellowDeep: '#F5DB00',
+              blue: '#3483FA',
+              blueDark: '#274B9F',
+              blueText: '#223F87',
+              blueSoft: '#EEF3FE',
+              blueSoftHover: '#E1EAFC',
+              green: '#00A650',
+              greenSoft: '#E6F7EE',
+              red: '#E53935',
+              redSoft: '#FDECEC',
+              ink: '#1A1A1A',
+              muted: '#555555',
+              subtle: '#757575',
+              bg: '#F5F5F7',
+              pill: '#F1F3F6',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- QR Code Generator & Camera Scanner -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: 'Proxima Nova', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #111318;
+      color: #1A1A1A;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Mobile-First Shell */
+    #app-shell {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #F5F5F7;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Hide Scrollbar */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Smooth Animations */
+    @keyframes sheetUp {
+      from { transform: translateY(100%); opacity: 0.85; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-sheet { animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .animate-fade { animation: fadeIn 0.18s ease-out forwards; }
+    .animate-pop { animation: popIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+    /* PR+ Gradient Badge */
+    .pr-plus-badge {
+      background: linear-gradient(90deg, #E01A8C 0%, #7B1FA2 100%);
+    }
+
+    /* 3D Flippable Credit Card */
+    .card-scene { perspective: 1100px; }
+    .card-inner {
+      transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+      position: relative;
+    }
+    .card-inner.flipped { transform: rotateY(180deg); }
+    .card-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .card-back { transform: rotateY(180deg); }
+
+    #qr-output img, #qr-output canvas {
+      margin: 0 auto;
+      border-radius: 12px;
+    }
+
+    /* Fixed Bottom Navigation */
+    .bottom-nav-fixed {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 430px;
+      z-index: 40;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* Diagonal Header SVG */
+    .header-diagonal-wrap {
+      position: relative;
+      background-color: #FFE600;
+    }
+
+    /* Toggle Switch */
+    .toggle-track {
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: #D1D5DB;
+      position: relative;
+      transition: background 0.2s ease;
+    }
+    .toggle-track.on { background: #00A650; }
+    .toggle-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .toggle-track.on .toggle-thumb { transform: translateX(20px); }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+
+    <!-- ==================== TOAST NOTIFICATION STACK ==================== -->
+    <div id="toast-wrap" class="fixed top-4 left-1/2 -translate-x-1/2 z-[150] w-[90%] max-w-[390px] pointer-events-none flex flex-col items-center gap-2"></div>
+
+    <!-- ==================== INITIAL LOADER ==================== -->
+    <section id="screen-loading" class="flex-1 flex flex-col items-center justify-center bg-[#FFE600] px-6 text-center min-h-[100dvh]">
+      <div class="w-16 h-16 rounded-full bg-[#009EE3] text-white flex items-center justify-center shadow-lg mb-4">
+        <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="white" stroke="none"/>
+        </svg>
+      </div>
+      <div class="text-[22px] font-extrabold tracking-tight text-pr-ink">Pago Rápido</div>
+      <div class="text-xs font-semibold text-pr-ink/70 mt-1">Cargando tu billetera...</div>
+    </section>
+
+    <!-- ==================== AUTH SCREEN (LOGIN / REGISTER) ==================== -->
+    <section id="screen-auth" class="hidden flex-1 flex flex-col bg-pr-bg min-h-[100dvh]">
+      <div class="relative bg-[#FFE600] pt-10 pb-16 px-6 overflow-hidden">
+        <!-- Soft white diagonal curve at bottom -->
+        <svg class="absolute bottom-0 left-0 w-full h-10 text-pr-bg" viewBox="0 0 430 40" preserveAspectRatio="none" fill="currentColor">
+          <path d="M0,40 L430,8 L430,40 Z"/>
+        </svg>
+
+        <div class="relative z-10 flex items-center gap-3 mb-5">
+          <div class="w-12 h-12 rounded-full bg-[#009EE3] text-white flex items-center justify-center shadow-md shrink-0">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none">
+              <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="white"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-[22px] font-extrabold tracking-tight text-pr-ink leading-none">Pago Rápido</h1>
+              <span class="pr-plus-badge text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full leading-none">PR+</span>
+            </div>
+            <p class="text-xs font-semibold text-pr-ink/75 mt-1">Cuentas y transferencias en tiempo real</p>
+          </div>
+        </div>
+
+        <!-- Tabs: Iniciar sesión / Crear cuenta -->
+        <div class="relative z-10 grid grid-cols-2 gap-1 bg-black/10 p-1 rounded-full">
+          <button type="button" onclick="setAuthMode('login')" id="auth-tab-login" class="py-2.5 rounded-full text-xs font-bold bg-white text-pr-ink shadow-sm transition">Iniciar sesión</button>
+          <button type="button" onclick="setAuthMode('register')" id="auth-tab-register" class="py-2.5 rounded-full text-xs font-bold text-pr-ink transition">Crear cuenta</button>
+        </div>
+      </div>
+
+      <div class="px-4 -mt-8 pb-8 flex-1 relative z-10">
+        <div class="bg-white rounded-[24px] p-6 shadow-[0_8px_28px_rgba(0,0,0,0.08)] border border-black/[0.03]">
+          <div id="auth-error" class="hidden mb-4 p-3.5 rounded-2xl bg-pr-redSoft text-pr-red text-xs font-semibold leading-relaxed"></div>
+
+          <!-- LOGIN FORM -->
+          <form id="form-login" onsubmit="handleLogin(event)" class="flex flex-col gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-pr-muted mb-1.5">Email</label>
+              <input id="login-email" type="email" required autocomplete="email" placeholder="tu@email.com" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-sm font-medium outline-none focus:ring-2 focus:ring-pr-blue" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-pr-muted mb-1.5">Contraseña</label>
+              <input id="login-pass" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-sm font-medium outline-none focus:ring-2 focus:ring-pr-blue" />
+            </div>
+            <button type="submit" id="btn-login" class="w-full mt-1 py-3.5 rounded-2xl bg-pr-blue hover:bg-blue-600 text-white font-bold text-sm active:scale-[0.98] transition shadow-sm">Ingresar a mi cuenta</button>
+            <button type="button" onclick="handleForgotPassword()" class="text-xs font-semibold text-pr-blue hover:underline py-1">¿Olvidaste tu contraseña?</button>
+          </form>
+
+          <!-- REGISTER FORM -->
+          <form id="form-register" onsubmit="handleRegister(event)" class="hidden flex flex-col gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-pr-muted mb-1.5">Nombre completo</label>
+              <input id="reg-name" type="text" required oninput="suggestAlias()" placeholder="Ej: Andrés Gómez" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-sm font-medium outline-none focus:ring-2 focus:ring-pr-blue" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-pr-muted mb-1.5">Email</label>
+              <input id="reg-email" type="email" required autocomplete="email" placeholder="tu@email.com" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-sm font-medium outline-none focus:ring-2 focus:ring-pr-blue" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-pr-muted mb-1.5">Contraseña (mín. 6 caracteres)</label>
+              <input id="reg-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Creá tu contraseña" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-sm font-medium outline-none focus:ring-2 focus:ring-pr-blue" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-pr-muted mb-1.5">Alias deseado <span class="font-normal text-pr-subtle">(opcional)</span></label>
+              <input id="reg-alias" type="text" placeholder="andres.gomez.pr" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-sm font-semibold lowercase outline-none focus:ring-2 focus:ring-pr-blue" />
+              <div class="text-[11px] text-pr-subtle mt-1">Solo letras, números, puntos y guiones (4 a 30 caracteres).</div>
+            </div>
+            <button type="submit" id="btn-register" class="w-full mt-1 py-3.5 rounded-2xl bg-pr-blue hover:bg-blue-600 text-white font-bold text-sm active:scale-[0.98] transition shadow-sm">Crear cuenta gratis</button>
+          </form>
+
+          <div class="mt-5 pt-4 border-t border-slate-100 text-center text-[11px] text-pr-subtle">
+            Cuenta virtual con persistencia real en Firebase · Saldo inicial de práctica <strong class="text-pr-ink">$ 25.000</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MAIN APP (AUTHENTICATED) ==================== -->
+    <div id="screen-app" class="hidden flex-1 flex flex-col bg-white min-h-[100dvh]">
+      <main class="flex-1 pb-[96px]">
+
+        <!-- ==================== TAB 1: INICIO ==================== -->
+        <section id="view-home" class="tab-view">
+          <!-- Yellow Diagonal Header -->
+          <div class="header-diagonal-wrap pt-3.5 pb-14 px-4 overflow-hidden">
+            <!-- Diagonal white shape rising from bottom-left to bottom-right -->
+            <svg class="absolute bottom-0 left-0 w-full h-28 pointer-events-none" viewBox="0 0 430 112" preserveAspectRatio="none">
+              <path d="M0,112 L0,82 Q160,96 430,22 L430,112 Z" fill="#FFFFFF"/>
+            </svg>
+
+            <div class="relative z-10 flex items-center justify-between gap-2">
+              <!-- Left: Custom PR Logo + Greeting + PR+ Badge -->
+              <button onclick="openPRPlusModal()" class="flex items-center gap-2.5 text-left active:opacity-80 transition min-w-0">
+                <div class="w-10 h-10 rounded-full bg-[#009EE3] text-white flex items-center justify-center shadow-sm shrink-0 border-2 border-white">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+                    <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="white"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div id="hdr-greeting" class="text-[17px] font-bold text-pr-ink leading-tight truncate">Hola</div>
+                  <div class="mt-0.5 inline-flex items-center pr-plus-badge text-white text-[10px] font-extrabold px-2 py-[2px] rounded-full leading-tight tracking-wide shadow-sm">PR+</div>
+                </div>
+              </button>
+
+              <!-- Right: Search + Notifications -->
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openSearchModal()" class="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-pr-ink active:scale-95 transition" aria-label="Buscar">
+                  <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </button>
+                <button onclick="openNotificationsModal()" class="relative w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-pr-ink active:scale-95 transition" aria-label="Notificaciones">
+                  <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                  <span id="hdr-bell-dot" class="hidden absolute top-2 right-2.5 w-2 h-2 rounded-full bg-pr-red ring-2 ring-white"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating Main White Card -->
+          <div class="relative z-20 -mt-10 mx-3.5 bg-white rounded-[22px] shadow-[0_6px_24px_rgba(0,0,0,0.08)] p-4 border border-black/[0.04]">
+            <!-- 4 Sub-Tabs -->
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3.5 overflow-x-auto no-scrollbar gap-2">
+              <button onclick="setMainCardTab('saldo')" data-ct="saldo" class="card-tab text-[14px] font-bold text-pr-ink pb-1 border-b-2 border-pr-ink whitespace-nowrap transition">Saldo</button>
+              <button onclick="setMainCardTab('dolares')" data-ct="dolares" class="card-tab text-[14px] font-medium text-pr-muted pb-1 border-b-2 border-transparent whitespace-nowrap transition">Dólares</button>
+              <button onclick="setMainCardTab('reservas')" data-ct="reservas" class="card-tab text-[14px] font-medium text-pr-muted pb-1 border-b-2 border-transparent whitespace-nowrap transition">Reservas</button>
+              <button onclick="setMainCardTab('inversiones')" data-ct="inversiones" class="card-tab text-[14px] font-medium text-pr-muted pb-1 border-b-2 border-transparent whitespace-nowrap transition">Inversiones</button>
+            </div>
+
+            <!-- SUB-TAB 1: SALDO -->
+            <div id="ct-panel-saldo">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div id="home-balance-val" class="flex items-start text-pr-ink tabular-nums">
+                    <span class="text-[34px] font-bold leading-none tracking-tight">$ 0</span>
+                    <span class="text-[17px] font-semibold leading-none mt-0.5 ml-0.5">00</span>
+                  </div>
+                  <button onclick="toggleHideBalance()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-pr-blueDark shrink-0 active:scale-90 transition" aria-label="Mostrar u ocultar saldo">
+                    <svg id="eye-icon-svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+                <button onclick="openAccountDetailModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-pr-blue shrink-0 active:scale-90 transition" aria-label="Detalle de cuenta">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+
+              <!-- Green Yield Status Line -->
+              <button onclick="setMainCardTab('inversiones')" class="mt-1.5 flex items-center gap-1 text-[13px] font-medium text-pr-green hover:underline">
+                <span id="home-yield-indicator">↑ Generando rendimientos diarios</span>
+              </button>
+
+              <!-- 3 Rounded Square Action Buttons -->
+              <div class="grid grid-cols-3 gap-2.5 mt-4">
+                <button onclick="openDepositModal()" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3.5 px-2 flex flex-col items-center gap-1.5 transition">
+                  <svg class="w-[22px] h-[22px] text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="12" x="3" y="8" rx="2"/><circle cx="12" cy="14" r="2"/><path d="M12 2v6"/><path d="m9 5 3 3 3-3"/></svg>
+                  <span class="text-[12.5px] font-semibold text-pr-blueText">Ingresar</span>
+                </button>
+
+                <button onclick="openTransferModal()" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3.5 px-2 flex flex-col items-center gap-1.5 transition">
+                  <svg class="w-[22px] h-[22px] text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="12" x="3" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M18 12h4"/><path d="m20 10 2 2-2 2"/></svg>
+                  <span class="text-[12.5px] font-semibold text-pr-blueText">Transferir</span>
+                </button>
+
+                <button onclick="openAliasModal()" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3.5 px-2 flex flex-col items-center gap-1.5 transition">
+                  <svg class="w-[22px] h-[22px] text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2"/><path d="M15 10h3"/><path d="M15 14h2"/></svg>
+                  <span class="text-[12.5px] font-semibold text-pr-blueText">Tus alias</span>
+                </button>
+              </div>
+              <div class="mt-3 text-[11px] text-pr-subtle text-center">Cuenta virtual Pago Rápido</div>
+            </div>
+
+            <!-- SUB-TAB 2: DÓLARES -->
+            <div id="ct-panel-dolares" class="hidden">
+              <div class="flex items-center justify-between">
+                <div id="home-usd-val" class="flex items-start text-pr-ink tabular-nums">
+                  <span class="text-[32px] font-bold leading-none tracking-tight">US$ 0</span>
+                  <span class="text-[16px] font-semibold leading-none mt-0.5 ml-0.5">00</span>
+                </div>
+                <span class="text-[11px] font-bold bg-pr-greenSoft text-pr-green px-2.5 py-1 rounded-full">1 US$ = $1.250</span>
+              </div>
+              <div class="text-[12px] text-pr-subtle mt-1.5">Cotización de referencia Pago Rápido</div>
+              <div class="grid grid-cols-3 gap-2.5 mt-4">
+                <button onclick="openUsdModal('buy')" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3.5 px-2 flex flex-col items-center gap-1.5 transition">
+                  <svg class="w-5 h-5 text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                  <span class="text-[12.5px] font-semibold text-pr-blueText">Comprar</span>
+                </button>
+                <button onclick="openUsdModal('sell')" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3.5 px-2 flex flex-col items-center gap-1.5 transition">
+                  <svg class="w-5 h-5 text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                  <span class="text-[12.5px] font-semibold text-pr-blueText">Vender</span>
+                </button>
+                <button onclick="switchBottomTab('activity'); setActFilter('usd')" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3.5 px-2 flex flex-col items-center gap-1.5 transition">
+                  <svg class="w-5 h-5 text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                  <span class="text-[12.5px] font-semibold text-pr-blueText">Historial</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 3: RESERVAS -->
+            <div id="ct-panel-reservas" class="hidden">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs text-pr-subtle font-medium">Total en reservas</div>
+                  <div id="home-res-total" class="text-[30px] font-bold text-pr-ink tabular-nums leading-tight">$ 0,00</div>
+                </div>
+                <span id="home-res-count" class="text-xs font-bold text-pr-blue bg-pr-blueSoft px-2.5 py-1 rounded-full">0 metas</span>
+              </div>
+              <div id="home-res-mini-list" class="mt-3 flex flex-col gap-2 max-h-32 overflow-y-auto no-scrollbar"></div>
+              <div class="grid grid-cols-3 gap-2.5 mt-4">
+                <button onclick="openCreateReservaModal()" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3 px-2 flex flex-col items-center gap-1 transition">
+                  <svg class="w-5 h-5 text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                  <span class="text-[12px] font-semibold text-pr-blueText">Nueva meta</span>
+                </button>
+                <button onclick="openQuickReservaMove('in')" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3 px-2 flex flex-col items-center gap-1 transition">
+                  <svg class="w-5 h-5 text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                  <span class="text-[12px] font-semibold text-pr-blueText">Ingresar</span>
+                </button>
+                <button onclick="openQuickReservaMove('out')" class="rounded-2xl bg-pr-blueSoft hover:bg-pr-blueSoftHover active:scale-[0.97] py-3 px-2 flex flex-col items-center gap-1 transition">
+                  <svg class="w-5 h-5 text-pr-blueDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                  <span class="text-[12px] font-semibold text-pr-blueText">Retirar</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 4: INVERSIONES -->
+            <div id="ct-panel-inversiones" class="hidden">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs text-pr-subtle font-medium">Saldo remunerado</div>
+                  <div id="inv-balance-val" class="text-[28px] font-bold text-pr-ink tabular-nums leading-tight">$ 0,00</div>
+                </div>
+                <span class="text-xs font-extrabold text-pr-green bg-pr-greenSoft px-2.5 py-1 rounded-full">TNA 34%</span>
+              </div>
+              <div class="mt-3 bg-pr-bg rounded-2xl p-3 flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-bold text-pr-ink">Rendimientos diarios</div>
+                  <div id="inv-daily-est" class="text-[11px] text-pr-green font-semibold mt-0.5">Estimado: +$ 0,00 / día</div>
+                </div>
+                <button onclick="toggleYieldEnabled()" id="inv-toggle-btn" class="toggle-track on" aria-label="Activar rendimientos">
+                  <span class="toggle-thumb"></span>
+                </button>
+              </div>
+              <button onclick="claimDailyYield()" id="btn-claim-yield" class="w-full mt-3 py-3 rounded-2xl bg-pr-green text-white text-xs font-bold active:scale-[0.98] transition shadow-sm">Acreditar rendimiento de hoy</button>
+            </div>
+          </div>
+
+          <!-- CREDIT CARD SECTION (Exact reference layout) -->
+          <div class="px-4 mt-6">
+            <div class="flex items-center gap-2">
+              <h2 class="text-[17px] font-bold text-pr-ink">Tarjeta de crédito</h2>
+              <!-- Decorative dual circles + contactless icon -->
+              <div class="flex items-center -space-x-1.5">
+                <span class="w-4 h-4 rounded-full bg-[#EB001B] inline-block"></span>
+                <span class="w-4 h-4 rounded-full bg-[#F79E1B]/90 inline-block"></span>
+              </div>
+              <svg class="w-4 h-4 text-pr-subtle ml-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 16.5a5 5 0 0 1 0-9"/><path d="M12 19a8.5 8.5 0 0 1 0-14"/><path d="M15.5 21.5a12 12 0 0 1 0-19"/></svg>
+            </div>
+            <button onclick="switchBottomTab('card')" class="mt-0.5 text-[13.5px] font-semibold text-pr-blue flex items-center gap-1 hover:underline">
+              <span>Gestionar</span>
+              <span>→</span>
+            </button>
+
+            <!-- Two Side-by-Side Cards -->
+            <div class="grid grid-cols-2 gap-3 mt-3">
+              <!-- Left Card: Límite disponible -->
+              <div class="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex flex-col justify-between min-h-[126px]">
+                <div>
+                  <div class="text-[12.5px] text-pr-muted font-medium">Límite disponible</div>
+                  <div id="cc-avail-limit" class="text-[19px] font-bold text-pr-ink tabular-nums mt-1">$ 600.000</div>
+                </div>
+                <button onclick="openAdvancePaymentModal()" class="text-[12.5px] font-semibold text-pr-blue text-left mt-3 hover:underline">Adelantar pago →</button>
+              </div>
+
+              <!-- Right Card: Próximo resumen -->
+              <button onclick="switchBottomTab('card')" class="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex flex-col justify-between text-left min-h-[126px] active:scale-[0.98] transition">
+                <div>
+                  <div class="text-[12.5px] text-pr-muted font-medium">Próximo resumen</div>
+                  <div id="cc-used-ars" class="text-[18px] font-bold text-pr-ink tabular-nums mt-1">$ 0</div>
+                  <div id="cc-used-usd" class="text-[13px] font-semibold text-pr-ink/80 tabular-nums">US$ 0</div>
+                </div>
+                <div id="cc-close-date" class="text-[12px] text-pr-subtle mt-2">Cierra el 5/ene</div>
+              </button>
+            </div>
+
+            <!-- Installments Pill Banner -->
+            <button onclick="openInstallmentModal()" class="w-full rounded-full bg-pr-pill hover:bg-slate-200/80 px-4 py-3 flex items-center gap-2.5 mt-3.5 text-left active:scale-[0.99] transition">
+              <div class="w-6 h-6 rounded-full bg-[#009EE3] text-white flex items-center justify-center shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="white"/></svg>
+              </div>
+              <span class="text-[13px] text-pr-ink"><strong class="font-bold">3 cuotas sin interés</strong> en Pago Rápido</span>
+            </button>
+          </div>
+
+          <!-- SERVICES & TOOLS 4x2 GRID -->
+          <div class="px-4 mt-7">
+            <h3 class="text-[16px] font-bold text-pr-ink mb-3">Servicios y herramientas</h3>
+            <div class="grid grid-cols-4 gap-y-4 gap-x-2">
+              <button onclick="openQRModal('scan')" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-blueSoft text-pr-blueDark flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Pagar QR</span>
+              </button>
+
+              <button onclick="openQRModal('receive')" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-blueSoft text-pr-blueDark flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h3"/><path d="M20 7V4h-3"/><path d="M4 17v3h3"/><path d="M20 17v3h-3"/><rect width="6" height="6" x="9" y="9" rx="1"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Cobrar QR</span>
+              </button>
+
+              <button onclick="openSplitModal()" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-blueSoft text-pr-blueDark flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Dividir gasto</span>
+              </button>
+
+              <button onclick="openDepositModal()" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-blueSoft text-pr-blueDark flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Cargar saldo</span>
+              </button>
+
+              <button onclick="openContactsModal()" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-pill text-pr-ink flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Contactos</span>
+              </button>
+
+              <button onclick="openInstallmentModal()" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-pill text-pr-ink flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Simular cuotas</span>
+              </button>
+
+              <button onclick="switchBottomTab('activity')" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-pill text-pr-ink flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Comprobantes</span>
+              </button>
+
+              <button onclick="switchBottomTab('profile')" class="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                <div class="w-12 h-12 rounded-2xl bg-pr-pill text-pr-ink flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold text-pr-ink text-center leading-tight">Mi perfil</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ÚLTIMAS ACTIVIDADES -->
+          <div class="px-4 mt-7 pb-6">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-[16px] font-bold text-pr-ink">Últimas actividades</h3>
+              <button onclick="switchBottomTab('activity')" class="text-[13px] font-semibold text-pr-blue hover:underline">Ver todas →</button>
+            </div>
+            <div id="home-tx-list" class="bg-white rounded-2xl border border-[#E5E7EB] divide-y divide-slate-100 px-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)]"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: ACTIVIDAD ==================== -->
+        <section id="view-activity" class="tab-view hidden bg-pr-bg min-h-[100dvh]">
+          <div class="bg-white px-4 pt-6 pb-3.5 border-b border-slate-100 sticky top-0 z-20">
+            <h2 class="text-[22px] font-extrabold text-pr-ink">Actividad</h2>
+            <div class="mt-3 relative">
+              <svg class="w-4 h-4 text-pr-subtle absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="act-search" type="text" oninput="renderActivity()" placeholder="Buscar por nombre, alias o motivo" class="w-full bg-pr-bg rounded-2xl pl-10 pr-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-pr-blue" />
+            </div>
+            <div class="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-0.5">
+              <button onclick="setActFilter('all')" data-af="all" class="act-f-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-pr-blue text-white shrink-0">Todas</button>
+              <button onclick="setActFilter('in')" data-af="in" class="act-f-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-pr-bg text-pr-muted shrink-0">Ingresos</button>
+              <button onclick="setActFilter('out')" data-af="out" class="act-f-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-pr-bg text-pr-muted shrink-0">Egresos</button>
+              <button onclick="setActFilter('card')" data-af="card" class="act-f-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-pr-bg text-pr-muted shrink-0">Tarjeta</button>
+              <button onclick="setActFilter('usd')" data-af="usd" class="act-f-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-pr-bg text-pr-muted shrink-0">Cambio</button>
+            </div>
+          </div>
+          <div class="p-4">
+            <div id="act-tx-list" class="bg-white rounded-2xl border border-[#E5E7EB] divide-y divide-slate-100 px-4 shadow-sm"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: TARJETA ==================== -->
+        <section id="view-card" class="tab-view hidden bg-pr-bg min-h-[100dvh]">
+          <div class="bg-[#FFE600] px-4 pt-6 pb-10">
+            <h2 class="text-[22px] font-extrabold text-pr-ink">Tarjeta de crédito</h2>
+            <p class="text-xs font-semibold text-pr-ink/75 mt-0.5">Tocá la tarjeta para girar y ver número y CVV</p>
+          </div>
+          <div class="px-4 -mt-6 flex flex-col gap-4 pb-8">
+            <!-- 3D Card -->
+            <div class="card-scene cursor-pointer" onclick="document.getElementById('card-tab-inner').classList.toggle('flipped')">
+              <div id="card-tab-inner" class="card-inner h-[205px] w-full">
+                <!-- Front -->
+                <div class="card-face absolute inset-0 rounded-[22px] p-5 text-white bg-gradient-to-br from-[#1B1D22] via-[#262A34] to-[#121418] shadow-xl flex flex-col justify-between" id="card-front-face">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <div class="w-7 h-7 rounded-full bg-[#009EE3] flex items-center justify-center">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="white"/></svg>
+                      </div>
+                      <span class="font-bold text-sm">Pago Rápido</span>
+                    </div>
+                    <span id="card-status-pill" class="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-pr-green text-white">Activa</span>
+                  </div>
+                  <div>
+                    <div id="card-num-masked" class="font-mono text-[19px] tracking-widest tabular-nums">4599 •••• •••• 0000</div>
+                    <div class="flex justify-between items-end mt-3">
+                      <div>
+                        <div class="text-[10px] text-white/50">TITULAR</div>
+                        <div id="card-holder-name" class="text-xs font-bold uppercase">-</div>
+                      </div>
+                      <div class="text-right">
+                        <div class="text-[10px] text-white/50">VENCE</div>
+                        <div id="card-expiry-front" class="text-xs font-mono font-bold">-</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- Back -->
+                <div class="card-face card-back absolute inset-0 rounded-[22px] p-5 text-white bg-gradient-to-br from-[#232730] to-[#101216] shadow-xl flex flex-col justify-between">
+                  <div class="h-8 bg-black/70 -mx-5 px-5 flex items-center justify-end text-[10px] text-white/50 tracking-wider">VIRTUAL · SIN CONTACTO</div>
+                  <div class="flex justify-between items-center gap-2">
+                    <div>
+                      <div class="text-[10px] text-white/50">NÚMERO COMPLETO</div>
+                      <div id="card-num-full" class="font-mono text-sm font-bold text-pr-yellow tabular-nums">4599 0000 0000 0000</div>
+                    </div>
+                    <div class="bg-white/10 px-3 py-1.5 rounded-xl text-right">
+                      <div class="text-[10px] text-white/50">CVV</div>
+                      <div id="card-cvv-back" class="font-mono font-bold text-sm">000</div>
+                    </div>
+                  </div>
+                  <button type="button" onclick="event.stopPropagation(); copyText(state.profile?.cardNumber || '', 'Número de tarjeta copiado')" class="py-2 rounded-xl bg-white/15 text-xs font-bold hover:bg-white/20">Copiar número</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Controls Card -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-sm font-bold text-pr-ink">Congelar tarjeta</div>
+                  <div class="text-xs text-pr-subtle">Bloqueá temporalmente nuevas compras</div>
+                </div>
+                <button onclick="toggleCardFrozen()" id="card-freeze-toggle" class="toggle-track" aria-label="Congelar tarjeta">
+                  <span class="toggle-thumb"></span>
+                </button>
+              </div>
+              <div class="border-t border-slate-100 pt-3">
+                <div class="flex justify-between text-xs font-bold text-pr-ink mb-2">
+                  <span>Límite virtual</span>
+                  <span id="card-limit-val" class="tabular-nums text-pr-blue">$ 600.000</span>
+                </div>
+                <input id="card-limit-slider" type="range" min="100000" max="2000000" step="50000" oninput="document.getElementById('card-limit-val').textContent = fmtMoney(this.value)" onchange="saveCardLimit(this.value)" class="w-full accent-pr-blue" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button onclick="openAdvancePaymentModal()" class="py-3 rounded-2xl bg-pr-blue text-white text-xs font-bold active:scale-[0.98] transition">Adelantar pago</button>
+                <button onclick="openInstallmentModal()" class="py-3 rounded-2xl bg-pr-blueSoft text-pr-blueText text-xs font-bold active:scale-[0.98] transition">Simular compra</button>
+              </div>
+            </div>
+
+            <!-- Summary Transactions -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm">
+              <div class="flex justify-between items-center mb-2">
+                <h3 class="text-sm font-bold text-pr-ink">Resumen actual</h3>
+                <span id="card-tab-used" class="text-xs font-bold text-pr-blue tabular-nums">$ 0</span>
+              </div>
+              <div id="card-tx-list" class="divide-y divide-slate-100"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: PERFIL / MÁS ==================== -->
+        <section id="view-profile" class="tab-view hidden bg-pr-bg min-h-[100dvh]">
+          <div class="bg-white px-4 pt-6 pb-4 border-b border-slate-100">
+            <h2 class="text-[22px] font-extrabold text-pr-ink">Más y Perfil</h2>
+            <p class="text-xs text-pr-subtle mt-0.5">Gestioná tu cuenta, alias, seguridad y sesión</p>
+          </div>
+          <div class="p-4 flex flex-col gap-3.5 pb-8">
+            <!-- Profile Header -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3.5">
+              <div id="prof-avatar" class="w-14 h-14 rounded-full bg-pr-blue text-white font-extrabold text-lg flex items-center justify-center shrink-0">--</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <div id="prof-name" class="text-base font-bold text-pr-ink truncate">-</div>
+                  <span class="pr-plus-badge text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full">PR+</span>
+                </div>
+                <div id="prof-email" class="text-xs text-pr-subtle truncate">-</div>
+              </div>
+            </div>
+
+            <!-- Edit Name -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm flex flex-col gap-3">
+              <div>
+                <label class="block text-xs font-bold text-pr-muted mb-1">Nombre visible</label>
+                <div class="flex gap-2">
+                  <input id="prof-name-input" type="text" class="flex-1 bg-pr-bg rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-pr-blue" />
+                  <button onclick="saveProfileName()" class="px-4 py-2.5 rounded-xl bg-pr-blue text-white text-xs font-bold active:scale-95">Guardar</button>
+                </div>
+              </div>
+
+              <div class="border-t border-slate-100 pt-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs text-pr-subtle font-medium">Alias actual</div>
+                  <div id="prof-alias-text" class="text-sm font-bold text-pr-ink truncate">-</div>
+                </div>
+                <button onclick="openAliasModal()" class="px-3.5 py-2 rounded-xl bg-pr-blueSoft text-pr-blueText text-xs font-bold shrink-0">Cambiar alias</button>
+              </div>
+
+              <div class="border-t border-slate-100 pt-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs text-pr-subtle font-medium">CVU (22 dígitos)</div>
+                  <div id="prof-cvu-text" class="text-xs font-mono font-bold text-pr-ink truncate">-</div>
+                </div>
+                <button onclick="copyText(state.profile?.cvu || '', 'CVU copiado')" class="px-3.5 py-2 rounded-xl bg-pr-bg text-pr-ink text-xs font-bold shrink-0">Copiar</button>
+              </div>
+            </div>
+
+            <!-- Settings -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm flex flex-col gap-3.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-sm font-bold text-pr-ink">Sonidos de confirmación</div>
+                  <div class="text-xs text-pr-subtle">Tono sutil al transferir o recibir</div>
+                </div>
+                <button onclick="toggleSound()" id="prof-sound-toggle" class="toggle-track on">
+                  <span class="toggle-thumb"></span>
+                </button>
+              </div>
+              <button onclick="openRulesHelpModal()" class="w-full py-2.5 rounded-xl bg-pr-bg text-pr-ink text-xs font-bold text-left px-3.5 flex items-center justify-between">
+                <span>Ver reglas de Firestore recomendadas</span>
+                <span>→</span>
+              </button>
+            </div>
+
+            <!-- Sign Out -->
+            <button onclick="handleSignOut()" class="w-full py-3.5 rounded-2xl bg-pr-redSoft text-pr-red font-bold text-sm active:scale-[0.98] transition">Cerrar sesión</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- FIXED BOTTOM NAVIGATION BAR -->
+      <nav class="bottom-nav-fixed bg-white/95 border-t border-slate-200/80 px-2 pt-2 flex items-center justify-around">
+        <button onclick="switchBottomTab('home')" data-bt="home" class="bnav-btn flex flex-col items-center gap-0.5 w-14 text-pr-blue">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span class="text-[10.5px] font-bold">Inicio</span>
+        </button>
+
+        <button onclick="switchBottomTab('activity')" data-bt="activity" class="bnav-btn flex flex-col items-center gap-0.5 w-14 text-pr-subtle">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+          <span class="text-[10.5px] font-semibold">Actividad</span>
+        </button>
+
+        <!-- Central Elevated QR Button -->
+        <div class="relative -mt-7 flex flex-col items-center">
+          <button onclick="openQRModal('scan')" class="w-[56px] h-[56px] rounded-full bg-[#FFE600] text-pr-ink border-4 border-white shadow-[0_6px_18px_rgba(0,0,0,0.18)] flex items-center justify-center active:scale-90 transition" aria-label="QR">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M12 16v.01"/><path d="M16 12h1"/></svg>
+          </button>
+          <span class="text-[10px] font-bold text-pr-ink mt-0.5">QR</span>
+        </div>
+
+        <button onclick="switchBottomTab('card')" data-bt="card" class="bnav-btn flex flex-col items-center gap-0.5 w-14 text-pr-subtle">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+          <span class="text-[10.5px] font-semibold">Tarjeta</span>
+        </button>
+
+        <button onclick="switchBottomTab('profile')" data-bt="profile" class="bnav-btn flex flex-col items-center gap-0.5 w-14 text-pr-subtle">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></svg>
+          <span class="text-[10.5px] font-semibold">Más</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- BOTTOM SHEET MODAL OVERLAY -->
+    <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end justify-center animate-fade" onclick="if(event.target === this) closeModal()">
+      <div class="w-full max-w-[430px] bg-white rounded-t-[26px] max-h-[92dvh] overflow-y-auto no-scrollbar px-5 pt-3 pb-7 shadow-2xl animate-sheet">
+        <div class="flex items-center justify-between mb-2">
+          <div class="w-10"></div>
+          <div class="w-10 h-1 bg-slate-200 rounded-full"></div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-pr-muted flex items-center justify-center text-sm font-bold" aria-label="Cerrar">✕</button>
+        </div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK v10.14.1 + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      setPersistence,
+      browserLocalPersistence,
+      onAuthStateChanged,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      updateProfile,
+      sendPasswordResetEmail,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      addDoc,
+      getDocs,
+      collection,
+      query,
+      where,
+      onSnapshot,
+      runTransaction,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // Exact User Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyCmNU3U8BjZCqKb46LxcbBhXrnXq_vIMkg",
+      authDomain: "ytph-editor.firebaseapp.com",
+      projectId: "ytph-editor",
+      storageBucket: "ytph-editor.firebasestorage.app",
+      messagingSenderId: "278933167271",
+      appId: "1:278933167271:web:c5b34b1523a5e4bbd40f82",
+      measurementId: "G-Z90W6T862X"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Ensure Auth Local Persistence
+    setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+    const USD_RATE = 1250;
+    const TNA = 0.34;
+
+    const state = {
+      user: null,
+      profile: null,
+      transactions: [],
+      cardTransactions: [],
+      contacts: [],
+      reserves: [],
+      notifications: [],
+      hideBalance: localStorage.getItem('pr_hide_bal') === '1',
+      soundEnabled: localStorage.getItem('pr_sound') !== '0',
+      activeTab: 'home',
+      actFilter: 'all',
+      trRecipient: null,
+      trAmountStr: '0',
+      depAmountStr: '0',
+      unsubs: [],
+      qrScanner: null,
+    };
+    window.state = state;
+
+    // --- Helpers ---
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const emailToKey = (email) => btoa(unescape(encodeURIComponent(String(email || '').trim().toLowerCase()))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const normalizeAlias = (raw) => String(raw || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '.').replace(/[^a-z0-9.-]/g, '').replace(/\.+/g, '.').replace(/^[.-]+|[.-]+$/g, '');
+    const getInitials = (name) => {
+      const p = String(name || 'PR').trim().split(/\s+/);
+      return ((p[0]?.[0] || '') + (p[1]?.[0] || p[0]?.[1] || '')).toUpperCase() || 'PR';
+    };
+    const fmtParts = (n) => {
+      const fixed = Math.abs(Number(n) || 0).toFixed(2);
+      const [intPart, decPart] = fixed.split('.');
+      return { intStr: Number(intPart).toLocaleString('es-AR'), decStr: decPart };
+    };
+    const fmtMoney = (n, sym = '$') => {
+      const val = Math.abs(Number(n) || 0);
+      const hasDec = Math.round((val % 1) * 100) !== 0;
+      return `${sym} ${val.toLocaleString('es-AR', { minimumFractionDigits: hasDec ? 2 : 0, maximumFractionDigits: 2 })}`;
+    };
+    const fmtMoneyDec = (n, sym = '$') => `${sym} ${Math.abs(Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const toMillis = (ts) => ts?.toMillis ? ts.toMillis() : (typeof ts === 'number' ? ts : Date.now());
+    const fmtDate = (ts) => {
+      const d = new Date(toMillis(ts));
+      return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' · ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    };
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+    const genDigits = (len) => Array.from({ length: len }, () => Math.floor(Math.random() * 10)).join('');
+    const genCVU = () => '00000031' + genDigits(14);
+    const genCardNumber = () => `4599 ${genDigits(4)} ${genDigits(4)} ${genDigits(4)}`;
+
+    function playConfirmTone() {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.11);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.29);
+      } catch {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-pr-green text-white' : type === 'error' ? 'bg-pr-red text-white' : 'bg-pr-ink text-white';
+      el.className = `${bg} text-xs font-bold px-4 py-2.5 rounded-full shadow-lg animate-fade text-center`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 250); }, 2800);
+    }
+
+    function copyText(text, msg = 'Copiado') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(msg, 'success'); } catch { showToast('No se pudo copiar', 'error'); }
+      document.body.removeChild(ta);
+    }
+    window.copyText = copyText;
+
+    function stopQRScanner() {
+      if (state.qrScanner) {
+        const sc = state.qrScanner;
+        state.qrScanner = null;
+        sc.stop().catch(() => {}).finally(() => { try { sc.clear(); } catch {} });
+      }
+    }
+
+    function openModal(html) {
+      stopQRScanner();
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+    window.closeModal = () => {
+      stopQRScanner();
+      document.getElementById('modal-overlay').classList.add('hidden');
+    };
+
+    function mapError(err) {
+      const c = err?.code || '';
+      if (c === 'auth/email-already-in-use') return 'Ya existe una cuenta registrada con ese email.';
+      if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found') return 'Email o contraseña incorrectos.';
+      if (c === 'auth/weak-password') return 'La contraseña debe tener al menos 6 caracteres.';
+      if (c === 'auth/invalid-email') return 'Ingresá un email válido.';
+      if (c === 'auth/operation-not-allowed') return 'Activá "Correo electrónico/Contraseña" en Firebase Console > Authentication.';
+      if (c === 'permission-denied') {
+        setTimeout(() => openRulesHelpModal(), 150);
+        return 'Permiso denegado en Firestore. Copiá las reglas recomendadas.';
+      }
+      return err?.message || 'Ocurrió un error inesperado.';
+    }
+
+    window.openRulesHelpModal = () => {
+      const rules = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null;
+      match /{subcollection=**} {
+        allow read, write: if request.auth != null;
+      }
+    }
+    match /aliases/{aliasId} {
+      allow read, write: if request.auth != null;
+    }
+    match /emails/{emailKey} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}`;
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-1">Reglas de Firestore</h3>
+        <p class="text-xs text-pr-muted mb-3">Pegá estas reglas en Firebase Console &gt; Firestore Database &gt; Reglas para habilitar cuentas y transferencias entre usuarios.</p>
+        <pre class="bg-[#111318] text-pr-yellow text-[10.5px] p-3.5 rounded-2xl overflow-x-auto leading-relaxed font-mono mb-3">${esc(rules)}</pre>
+        <button onclick="copyText(${JSON.stringify(rules)}, 'Reglas copiadas al portapapeles')" class="w-full py-3 rounded-2xl bg-pr-blue text-white text-xs font-bold">Copiar reglas</button>
+      `);
+    };
+
+    // --- AUTH ---
+    window.setAuthMode = (mode) => {
+      const isLogin = mode === 'login';
+      document.getElementById('form-login').classList.toggle('hidden', !isLogin);
+      document.getElementById('form-register').classList.toggle('hidden', isLogin);
+      document.getElementById('auth-tab-login').className = `py-2.5 rounded-full text-xs font-bold transition ${isLogin ? 'bg-white text-pr-ink shadow-sm' : 'text-pr-ink'}`;
+      document.getElementById('auth-tab-register').className = `py-2.5 rounded-full text-xs font-bold transition ${!isLogin ? 'bg-white text-pr-ink shadow-sm' : 'text-pr-ink'}`;
+      document.getElementById('auth-error').classList.add('hidden');
+    };
+
+    function showAuthError(msg) {
+      const el = document.getElementById('auth-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    window.suggestAlias = () => {
+      const name = document.getElementById('reg-name').value.trim();
+      const aliasInput = document.getElementById('reg-alias');
+      if (!name || aliasInput.dataset.touched === '1') return;
+      const parts = name.split(/\s+/).filter(Boolean).slice(0, 2);
+      const base = normalizeAlias(parts.join('.'));
+      if (base) aliasInput.value = `${base}.pr`;
+    };
+
+    window.handleLogin = async (e) => {
+      e.preventDefault();
+      document.getElementById('auth-error').classList.add('hidden');
+      const email = document.getElementById('login-email').value.trim();
+      const pass = document.getElementById('login-pass').value;
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true; btn.textContent = 'Ingresando...';
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, pass);
+        await silentHealUser(cred.user);
+      } catch (err) {
+        showAuthError(mapError(err));
+      } finally {
+        btn.disabled = false; btn.textContent = 'Ingresar a mi cuenta';
+      }
+    };
+
+    async function silentHealUser(user) {
+      try {
+        const uRef = doc(db, 'users', user.uid);
+        const snap = await getDoc(uRef);
+        const emailLower = (user.email || '').trim().toLowerCase();
+        if (snap.exists()) {
+          const d = snap.data();
+          const alias = d.alias || normalizeAlias((d.name || emailLower.split('@')[0]) + '.pr');
+          await setDoc(doc(db, 'emails', emailToKey(emailLower)), { uid: user.uid, email: emailLower, name: d.name || user.displayName || 'Usuario', alias, updatedAt: serverTimestamp() }, { merge: true });
+          await setDoc(doc(db, 'aliases', alias), { uid: user.uid, email: emailLower, name: d.name || user.displayName || 'Usuario', alias, updatedAt: serverTimestamp() }, { merge: true });
+        }
+      } catch {}
+    }
+
+    window.handleRegister = async (e) => {
+      e.preventDefault();
+      document.getElementById('auth-error').classList.add('hidden');
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim().toLowerCase();
+      const pass = document.getElementById('reg-pass').value;
+      let alias = normalizeAlias(document.getElementById('reg-alias').value);
+
+      if (!name || name.length < 2) return showAuthError('Ingresá tu nombre completo.');
+      if (!alias) alias = normalizeAlias(name.split(/\s+/).slice(0, 2).join('.') + '.pr');
+      if (alias.length < 4 || alias.length > 30) return showAuthError('El alias debe tener entre 4 y 30 caracteres.');
+
+      const btn = document.getElementById('btn-register');
+      btn.disabled = true; btn.textContent = 'Creando cuenta...';
+
+      try {
+        // Check alias availability first
+        const aliasSnap = await getDoc(doc(db, 'aliases', alias));
+        if (aliasSnap.exists()) {
+          alias = `${alias.slice(0, 24)}.${genDigits(3)}`;
+        }
+
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        const uid = cred.user.uid;
+        await updateProfile(cred.user, { displayName: name });
+        const firstName = name.split(/\s+/)[0] || name;
+        const cvu = genCVU();
+        const eKey = emailToKey(email);
+
+        await runTransaction(db, async (t) => {
+          t.set(doc(db, 'users', uid), {
+            uid, name, firstName, email, alias, cvu,
+            balance: 25000, usdBalance: 0,
+            creditLimit: 600000, creditUsed: 0, creditUsedUsd: 0,
+            cardFrozen: false, cardNumber: genCardNumber(),
+            cardExpiry: '12/30', cardCvv: genDigits(3),
+            yieldEnabled: true, lastYieldDate: '',
+            plan: 'PR+', createdAt: serverTimestamp()
+          });
+          t.set(doc(db, 'aliases', alias), { uid, email, name, alias, updatedAt: serverTimestamp() });
+          t.set(doc(db, 'emails', eKey), { uid, email, name, alias, updatedAt: serverTimestamp() });
+          t.set(doc(db, 'users', uid, 'transactions', 'welcome'), {
+            type: 'credit', title: 'Saldo inicial Pago Rápido', note: 'Bienvenida',
+            amount: 25000, status: 'approved', counterpartyName: 'Pago Rápido',
+            counterpartyAlias: 'pagorapido.pr', createdAt: serverTimestamp()
+          });
+          t.set(doc(db, 'users', uid, 'notifications', 'welcome'), {
+            title: '¡Te damos la bienvenida a Pago Rápido!',
+            body: `Tu alias asignado es ${alias}. Ya tenés $ 25.000 para empezar.`,
+            read: false, createdAt: serverTimestamp()
+          });
+        });
+
+        playConfirmTone();
+        showToast('Cuenta creada correctamente', 'success');
+      } catch (err) {
+        showAuthError(mapError(err));
+      } finally {
+        btn.disabled = false; btn.textContent = 'Crear cuenta gratis';
+      }
+    };
+
+    window.handleForgotPassword = async () => {
+      const email = document.getElementById('login-email').value.trim();
+      if (!email) return showAuthError('Escribí tu email arriba para enviarte el enlace de recuperación.');
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast('Te enviamos un email para restablecer tu contraseña', 'success');
+      } catch (err) {
+        showAuthError(mapError(err));
+      }
+    };
+
+    window.handleSignOut = async () => {
+      clearSubscriptions();
+      await signOut(auth);
+      showToast('Sesión cerrada', 'info');
+    };
+
+    // --- Subscriptions ---
+    function clearSubscriptions() {
+      state.unsubs.forEach(u => { try { u(); } catch {} });
+      state.unsubs = [];
+    }
+
+    function startSubscriptions(uid) {
+      clearSubscriptions();
+      state.unsubs.push(onSnapshot(doc(db, 'users', uid), (snap) => {
+        if (snap.exists()) {
+          state.profile = { uid, ...snap.data() };
+          renderAll();
+        }
+      }, (err) => showToast(mapError(err), 'error')));
+
+      state.unsubs.push(onSnapshot(collection(db, 'users', uid, 'transactions'), (snap) => {
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        state.transactions = list;
+        renderHomeTx();
+        renderActivity();
+      }));
+
+      state.unsubs.push(onSnapshot(collection(db, 'users', uid, 'cardTransactions'), (snap) => {
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        state.cardTransactions = list;
+        renderCardTab();
+      }));
+
+      state.unsubs.push(onSnapshot(collection(db, 'users', uid, 'contacts'), (snap) => {
+        state.contacts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      }));
+
+      state.unsubs.push(onSnapshot(collection(db, 'users', uid, 'reserves'), (snap) => {
+        state.reserves = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderReserves();
+      }));
+
+      state.unsubs.push(onSnapshot(collection(db, 'users', uid, 'notifications'), (snap) => {
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        state.notifications = list;
+        const hasUnread = list.some(n => !n.read);
+        document.getElementById('hdr-bell-dot')?.classList.toggle('hidden', !hasUnread);
+      }));
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      document.getElementById('screen-loading').classList.add('hidden');
+      if (user) {
+        state.user = user;
+        document.getElementById('screen-auth').classList.add('hidden');
+        document.getElementById('screen-app').classList.remove('hidden');
+        startSubscriptions(user.uid);
+      } else {
+        state.user = null;
+        state.profile = null;
+        clearSubscriptions();
+        document.getElementById('screen-app').classList.add('hidden');
+        document.getElementById('screen-auth').classList.remove('hidden');
+      }
+    });
+
+    // --- Render ---
+    function renderAll() {
+      const p = state.profile;
+      if (!p) return;
+      const firstName = p.firstName || (p.name || 'Usuario').split(/\s+/)[0];
+      document.getElementById('hdr-greeting').textContent = `Hola, ${firstName}`;
+
+      // Balance
+      const balEl = document.getElementById('home-balance-val');
+      if (state.hideBalance) {
+        balEl.innerHTML = `<span class="text-[32px] font-bold leading-none">$ ••••••</span>`;
+      } else {
+        const { intStr, decStr } = fmtParts(p.balance || 0);
+        balEl.innerHTML = `<span class="text-[34px] font-bold leading-none tracking-tight">$ ${intStr}</span><span class="text-[17px] font-semibold leading-none mt-0.5 ml-0.5">${decStr}</span>`;
+      }
+
+      // USD
+      const usdEl = document.getElementById('home-usd-val');
+      if (state.hideBalance) {
+        usdEl.innerHTML = `<span class="text-[30px] font-bold leading-none">US$ ••••</span>`;
+      } else {
+        const { intStr, decStr } = fmtParts(p.usdBalance || 0);
+        usdEl.innerHTML = `<span class="text-[32px] font-bold leading-none tracking-tight">US$ ${intStr}</span><span class="text-[16px] font-semibold leading-none mt-0.5 ml-0.5">${decStr}</span>`;
+      }
+
+      // Yield Status
+      const yOn = p.yieldEnabled !== false;
+      document.getElementById('home-yield-indicator').textContent = yOn ? '↑ Generando rendimientos diarios' : 'Rendimientos diarios pausados';
+      document.getElementById('home-yield-indicator').className = yOn ? 'text-[13px] font-medium text-pr-green' : 'text-[13px] font-medium text-pr-subtle';
+      document.getElementById('inv-balance-val').textContent = state.hideBalance ? '$ ••••••' : fmtMoneyDec(p.balance || 0);
+      const dailyEst = ((p.balance || 0) * TNA) / 365;
+      document.getElementById('inv-daily-est').textContent = `Estimado: +${fmtMoneyDec(dailyEst)} / día`;
+      document.getElementById('inv-toggle-btn').classList.toggle('on', yOn);
+      const claimedToday = p.lastYieldDate === todayISO();
+      const yBtn = document.getElementById('btn-claim-yield');
+      yBtn.disabled = claimedToday || !yOn;
+      yBtn.textContent = claimedToday ? 'Rendimiento de hoy acreditado ✓' : 'Acreditar rendimiento de hoy';
+      yBtn.className = `w-full mt-3 py-3 rounded-2xl text-xs font-bold transition shadow-sm ${claimedToday || !yOn ? 'bg-slate-200 text-pr-subtle' : 'bg-pr-green text-white active:scale-[0.98]'}`;
+
+      // Credit Card Home Summary
+      const avail = Math.max(0, (p.creditLimit || 600000) - (p.creditUsed || 0));
+      document.getElementById('cc-avail-limit').textContent = state.hideBalance ? '$ ••••••' : fmtMoney(avail);
+      document.getElementById('cc-used-ars').textContent = state.hideBalance ? '$ ••••' : fmtMoney(p.creditUsed || 0);
+      document.getElementById('cc-used-usd').textContent = state.hideBalance ? 'US$ ••' : fmtMoney(p.creditUsedUsd || 0, 'US$');
+      const months = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+      const nextM = months[(new Date().getMonth() + 1) % 12];
+      document.getElementById('cc-close-date').textContent = `Cierra el 5/${nextM}`;
+
+      // Profile Tab
+      document.getElementById('prof-avatar').textContent = getInitials(p.name);
+      document.getElementById('prof-name').textContent = p.name;
+      document.getElementById('prof-email').textContent = p.email;
+      document.getElementById('prof-name-input').value = p.name || '';
+      document.getElementById('prof-alias-text').textContent = p.alias;
+      document.getElementById('prof-cvu-text').textContent = p.cvu;
+      document.getElementById('prof-sound-toggle').classList.toggle('on', state.soundEnabled);
+
+      renderCardTab();
+      renderReserves();
+      renderHomeTx();
+      renderActivity();
+    }
+
+    function renderCardTab() {
+      const p = state.profile;
+      if (!p) return;
+      const num = p.cardNumber || '4599 0000 0000 0000';
+      document.getElementById('card-num-masked').textContent = `${num.slice(0, 4)} •••• •••• ${num.slice(-4)}`;
+      document.getElementById('card-num-full').textContent = num;
+      document.getElementById('card-holder-name').textContent = p.name;
+      document.getElementById('card-expiry-front').textContent = p.cardExpiry || '12/30';
+      document.getElementById('card-cvv-back').textContent = p.cardCvv || '000';
+      document.getElementById('card-status-pill').textContent = p.cardFrozen ? 'Congelada' : 'Activa';
+      document.getElementById('card-status-pill').className = `text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${p.cardFrozen ? 'bg-slate-400 text-white' : 'bg-pr-green text-white'}`;
+      document.getElementById('card-front-face').classList.toggle('opacity-70', !!p.cardFrozen);
+      document.getElementById('card-freeze-toggle').classList.toggle('on', !!p.cardFrozen);
+      document.getElementById('card-limit-val').textContent = fmtMoney(p.creditLimit || 600000);
+      document.getElementById('card-limit-slider').value = p.creditLimit || 600000;
+      document.getElementById('card-tab-used').textContent = fmtMoney(p.creditUsed || 0);
+
+      const el = document.getElementById('card-tx-list');
+      el.innerHTML = state.cardTransactions.length
+        ? state.cardTransactions.map(t => `
+          <div class="py-3 flex justify-between items-center gap-2">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-pr-ink truncate">${esc(t.title)}</div>
+              <div class="text-[11px] text-pr-subtle">${esc(t.installments ? `${t.installments} cuotas` : 'Pago')} · ${esc(fmtDate(t.createdAt))}</div>
+            </div>
+            <div class="text-sm font-bold tabular-nums shrink-0 ${t.amount < 0 ? 'text-pr-green' : 'text-pr-ink'}">${t.amount < 0 ? '-' : ''}${fmtMoney(Math.abs(t.amount))}</div>
+          </div>
+        `).join('')
+        : `<div class="py-5 text-center text-xs text-pr-subtle">Sin consumos en este resumen</div>`;
+    }
+
+    function renderReserves() {
+      const total = state.reserves.reduce((a, r) => a + (Number(r.saved) || 0), 0);
+      document.getElementById('home-res-total').textContent = state.hideBalance ? '$ ••••••' : fmtMoneyDec(total);
+      document.getElementById('home-res-count').textContent = `${state.reserves.length} ${state.reserves.length === 1 ? 'meta' : 'metas'}`;
+      const el = document.getElementById('home-res-mini-list');
+      if (!state.reserves.length) {
+        el.innerHTML = `<div class="text-xs text-pr-subtle text-center py-2">Creá tu primera meta para separar saldo.</div>`;
+        return;
+      }
+      el.innerHTML = state.reserves.map(r => {
+        const pct = Math.min(100, Math.round(((r.saved || 0) / (r.goal || 1)) * 100));
+        return `
+          <div class="bg-pr-bg rounded-xl p-2.5">
+            <div class="flex justify-between text-xs font-bold">
+              <span>${esc(r.title)}</span>
+              <span class="tabular-nums text-pr-blue">${fmtMoney(r.saved)} / ${fmtMoney(r.goal)}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full mt-1.5 overflow-hidden">
+              <div class="h-full bg-pr-blue rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function txRowHTML(tx) {
+      const isIn = (Number(tx.amount) || 0) >= 0;
+      const amtStr = `${isIn ? '+' : '-'}${fmtMoneyDec(tx.amount)}`;
+      const bg = isIn ? 'bg-pr-greenSoft text-pr-green' : 'bg-slate-100 text-pr-ink';
+      const icon = isIn ? '↓' : '↑';
+      return `
+        <button onclick="openReceiptModal('${esc(tx.id)}')" class="w-full py-3 flex items-center justify-between gap-3 text-left active:opacity-70 transition">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-full ${bg} font-extrabold text-sm flex items-center justify-center shrink-0">${icon}</div>
+            <div class="min-w-0">
+              <div class="text-[13.5px] font-semibold text-pr-ink truncate">${esc(tx.title || tx.counterpartyName || 'Movimiento')}</div>
+              <div class="text-[11.5px] text-pr-subtle truncate">${esc(tx.note || tx.counterpartyAlias || '')} · ${esc(fmtDate(tx.createdAt))}</div>
+            </div>
+          </div>
+          <div class="text-[13.5px] font-bold tabular-nums shrink-0 ${isIn ? 'text-pr-green' : 'text-pr-ink'}">${esc(amtStr)}</div>
+        </button>
+      `;
+    }
+
+    function renderHomeTx() {
+      const el = document.getElementById('home-tx-list');
+      const recent = state.transactions.slice(0, 8);
+      el.innerHTML = recent.length ? recent.map(txRowHTML).join('') : `<div class="py-6 text-center text-xs text-pr-subtle">Sin actividades todavía</div>`;
+    }
+
+    window.renderActivity = () => {
+      const q = (document.getElementById('act-search')?.value || '').trim().toLowerCase();
+      const filtered = state.transactions.filter(t => {
+        if (state.actFilter === 'in' && (t.amount || 0) < 0) return false;
+        if (state.actFilter === 'out' && (t.amount || 0) >= 0) return false;
+        if (state.actFilter === 'card' && !String(t.type || '').includes('card')) return false;
+        if (state.actFilter === 'usd' && !String(t.type || '').includes('usd')) return false;
+        if (q && !(`${t.title} ${t.counterpartyAlias} ${t.note} ${t.amount}`).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('act-tx-list').innerHTML = filtered.length
+        ? filtered.map(txRowHTML).join('')
+        : `<div class="py-8 text-center text-xs text-pr-subtle">No se encontraron movimientos</div>`;
+    };
+
+    // --- Navigation ---
+    window.setMainCardTab = (tab) => {
+      ['saldo','dolares','reservas','inversiones'].forEach(t => {
+        document.getElementById(`ct-panel-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.card-tab').forEach(b => {
+        const active = b.dataset.ct === tab;
+        b.className = `card-tab text-[14px] pb-1 border-b-2 whitespace-nowrap transition ${active ? 'font-bold text-pr-ink border-pr-ink' : 'font-medium text-pr-muted border-transparent'}`;
+      });
+    };
+
+    window.switchBottomTab = (tab) => {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.bnav-btn').forEach(b => {
+        const active = b.dataset.bt === tab;
+        b.className = `bnav-btn flex flex-col items-center gap-0.5 w-14 ${active ? 'text-pr-blue' : 'text-pr-subtle'}`;
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    };
+
+    window.setActFilter = (f) => {
+      state.actFilter = f;
+      document.querySelectorAll('.act-f-btn').forEach(b => {
+        const active = b.dataset.af === f;
+        b.className = `act-f-btn px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 ${active ? 'bg-pr-blue text-white' : 'bg-pr-bg text-pr-muted'}`;
+      });
+      renderActivity();
+    };
+
+    window.toggleHideBalance = () => {
+      state.hideBalance = !state.hideBalance;
+      localStorage.setItem('pr_hide_bal', state.hideBalance ? '1' : '0');
+      renderAll();
+    };
+
+    window.toggleSound = () => {
+      state.soundEnabled = !state.soundEnabled;
+      localStorage.setItem('pr_sound', state.soundEnabled ? '1' : '0');
+      document.getElementById('prof-sound-toggle').classList.toggle('on', state.soundEnabled);
+    };
+
+    // --- 1. TUS ALIAS & CAMBIAR ALIAS (Atomic) ---
+    window.openAliasModal = () => {
+      const p = state.profile;
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-1">Tus alias y datos</h3>
+        <p class="text-xs text-pr-muted mb-4">Compartí tu Alias, Email o CVU para recibir transferencias al instante.</p>
+        <div class="flex flex-col gap-2.5 mb-5">
+          <div class="bg-pr-bg rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div class="min-w-0"><div class="text-[11px] text-pr-subtle">Alias actual</div><div class="text-sm font-bold text-pr-ink truncate">${esc(p.alias)}</div></div>
+            <button onclick="copyText('${esc(p.alias)}','Alias copiado')" class="px-3.5 py-1.5 rounded-xl bg-pr-blue text-white text-xs font-bold shrink-0">Copiar</button>
+          </div>
+          <div class="bg-pr-bg rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div class="min-w-0"><div class="text-[11px] text-pr-subtle">Email registrado</div><div class="text-sm font-semibold text-pr-ink truncate">${esc(p.email)}</div></div>
+            <button onclick="copyText('${esc(p.email)}','Email copiado')" class="px-3.5 py-1.5 rounded-xl bg-white text-pr-ink border border-slate-200 text-xs font-bold shrink-0">Copiar</button>
+          </div>
+          <div class="bg-pr-bg rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div class="min-w-0"><div class="text-[11px] text-pr-subtle">CVU (22 dígitos)</div><div class="text-xs font-mono font-bold text-pr-ink truncate">${esc(p.cvu)}</div></div>
+            <button onclick="copyText('${esc(p.cvu)}','CVU copiado')" class="px-3.5 py-1.5 rounded-xl bg-white text-pr-ink border border-slate-200 text-xs font-bold shrink-0">Copiar</button>
+          </div>
+        </div>
+        <div class="border-t border-slate-100 pt-4">
+          <label class="block text-xs font-bold text-pr-ink mb-1.5">Cambiar alias</label>
+          <input id="new-alias-input" type="text" value="${esc(p.alias)}" oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9.-]/g,'')" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-pr-blue mb-2" />
+          <div class="text-[11px] text-pr-subtle mb-3">4 a 30 caracteres (letras, números, puntos y guiones).</div>
+          <button id="btn-save-alias" onclick="saveNewAlias()" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm active:scale-[0.98]">Verificar y guardar</button>
+        </div>
+      `);
+    };
+
+    window.saveNewAlias = async () => {
+      const newAlias = normalizeAlias(document.getElementById('new-alias-input').value);
+      if (newAlias.length < 4 || newAlias.length > 30) return showToast('El alias debe tener entre 4 y 30 caracteres', 'error');
+      const oldAlias = state.profile.alias;
+      if (newAlias === oldAlias) return showToast('Ese ya es tu alias actual', 'info');
+
+      const btn = document.getElementById('btn-save-alias');
+      btn.disabled = true; btn.textContent = 'Guardando...';
+      try {
+        await runTransaction(db, async (t) => {
+          // ALL GETs FIRST
+          const newAliasRef = doc(db, 'aliases', newAlias);
+          const userRef = doc(db, 'users', state.user.uid);
+          const [newSnap, userSnap] = await Promise.all([t.get(newAliasRef), t.get(userRef)]);
+          if (newSnap.exists() && newSnap.data()?.uid !== state.user.uid) {
+            throw { message: `El alias "${newAlias}" ya está ocupado.` };
+          }
+          const uData = userSnap.data();
+          // WRITES AFTER
+          if (oldAlias && oldAlias !== newAlias) {
+            t.delete(doc(db, 'aliases', oldAlias));
+          }
+          t.set(newAliasRef, { uid: state.user.uid, email: uData.email, name: uData.name, alias: newAlias, updatedAt: serverTimestamp() });
+          t.update(userRef, { alias: newAlias });
+          t.set(doc(collection(db, 'users', state.user.uid, 'notifications')), {
+            title: 'Alias actualizado',
+            body: `Tu nuevo alias es ${newAlias}.`,
+            read: false, createdAt: serverTimestamp()
+          });
+        });
+        playConfirmTone();
+        showToast('Alias actualizado correctamente', 'success');
+        closeModal();
+      } catch (err) {
+        showToast(mapError(err), 'error');
+        btn.disabled = false; btn.textContent = 'Verificar y guardar';
+      }
+    };
+
+    // --- 2. TRANSFERENCIAS REALES (Alias / Email / CVU) ---
+    async function findUserByIdentifier(raw) {
+      const input = String(raw || '').trim();
+      if (!input) return null;
+      if (input.includes('@')) {
+        const lower = input.toLowerCase();
+        const eSnap = await getDoc(doc(db, 'emails', emailToKey(lower)));
+        if (eSnap.exists()) {
+          const uSnap = await getDoc(doc(db, 'users', eSnap.data().uid));
+          if (uSnap.exists()) return { uid: uSnap.id, ...uSnap.data() };
+        }
+        const q = await getDocs(query(collection(db, 'users'), where('email', '==', lower)));
+        if (!q.empty) return { uid: q.docs[0].id, ...q.docs[0].data() };
+        return null;
+      }
+      if (/^\d{22}$/.test(input)) {
+        const q = await getDocs(query(collection(db, 'users'), where('cvu', '==', input)));
+        if (!q.empty) return { uid: q.docs[0].id, ...q.docs[0].data() };
+        return null;
+      }
+      const norm = normalizeAlias(input);
+      const aSnap = await getDoc(doc(db, 'aliases', norm));
+      if (aSnap.exists()) {
+        const uSnap = await getDoc(doc(db, 'users', aSnap.data().uid));
+        if (uSnap.exists()) return { uid: uSnap.id, ...uSnap.data() };
+      }
+      const q = await getDocs(query(collection(db, 'users'), where('alias', '==', norm)));
+      if (!q.empty) return { uid: q.docs[0].id, ...q.docs[0].data() };
+      return null;
+    }
+
+    window.openTransferModal = (prefill = '', preAmt = '') => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-1">Transferir</h3>
+        <p class="text-xs text-pr-muted mb-3">Ingresá Alias, Email o CVU de otra cuenta registrada.</p>
+        <div class="flex gap-2 mb-3">
+          <input id="tr-query" type="text" value="${esc(prefill)}" placeholder="Alias, Email o CVU" class="flex-1 bg-pr-bg rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-pr-blue" />
+          <button onclick="doTransferSearch('${esc(preAmt)}')" class="px-5 py-3 rounded-2xl bg-pr-blue text-white text-xs font-bold active:scale-95">Buscar</button>
+        </div>
+        <div id="tr-result-box" class="mb-4"></div>
+        ${state.contacts.length ? `
+          <div class="text-xs font-bold text-pr-muted mb-2">Contactos guardados</div>
+          <div class="flex flex-col gap-2">
+            ${state.contacts.map(c => `
+              <button onclick="pickRecipientByUid('${esc(c.uid || c.id)}')" class="bg-pr-bg rounded-2xl p-3 flex items-center justify-between text-left active:scale-[0.99]">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-full bg-pr-blue text-white text-xs font-bold flex items-center justify-center shrink-0">${esc(getInitials(c.name))}</div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold text-pr-ink truncate">${esc(c.name)}</div>
+                    <div class="text-xs text-pr-subtle truncate">${esc(c.alias)}</div>
+                  </div>
+                </div>
+                <span class="text-pr-blue text-xs font-bold">Elegir →</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+      `);
+      if (prefill) doTransferSearch(preAmt);
+    };
+
+    window.doTransferSearch = async (preAmt = '') => {
+      const val = document.getElementById('tr-query')?.value.trim();
+      const box = document.getElementById('tr-result-box');
+      if (!val) return;
+      box.innerHTML = `<div class="text-xs text-pr-subtle py-2">Buscando cuenta en Firebase...</div>`;
+      try {
+        const u = await findUserByIdentifier(val);
+        if (!u) { box.innerHTML = `<div class="p-3 rounded-2xl bg-pr-redSoft text-pr-red text-xs font-semibold">No se encontró ninguna cuenta con "${esc(val)}".</div>`; return; }
+        if (u.uid === state.user.uid) { box.innerHTML = `<div class="p-3 rounded-2xl bg-pr-blueSoft text-pr-blueText text-xs font-semibold">Esa es tu propia cuenta.</div>`; return; }
+        state.trRecipient = u;
+        box.innerHTML = `
+          <button onclick="openTransferAmount('${esc(preAmt)}')" class="w-full bg-pr-blueSoft rounded-2xl p-3.5 flex items-center justify-between text-left active:scale-[0.99]">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-pr-blue text-white font-bold text-sm flex items-center justify-center shrink-0">${esc(getInitials(u.name))}</div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-pr-ink truncate">${esc(u.name)}</div>
+                <div class="text-xs text-pr-blueText truncate">${esc(u.alias)} · ${esc(u.email)}</div>
+              </div>
+            </div>
+            <span class="px-3 py-1.5 rounded-xl bg-pr-blue text-white text-xs font-bold shrink-0">Elegir</span>
+          </button>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="p-3 rounded-2xl bg-pr-redSoft text-pr-red text-xs font-semibold">${esc(mapError(err))}</div>`;
+      }
+    };
+
+    window.pickRecipientByUid = async (uid) => {
+      try {
+        const snap = await getDoc(doc(db, 'users', uid));
+        if (!snap.exists()) return showToast('Cuenta no encontrada', 'error');
+        state.trRecipient = { uid, ...snap.data() };
+        openTransferAmount('');
+      } catch (err) {
+        showToast(mapError(err), 'error');
+      }
+    };
+
+    window.openTransferAmount = (preAmt = '') => {
+      const r = state.trRecipient;
+      if (!r) return;
+      state.trAmountStr = preAmt ? String(Math.round(Number(preAmt))) : '0';
+      openModal(`
+        <div class="flex items-center gap-3 bg-pr-bg rounded-2xl p-3 mb-3">
+          <div class="w-10 h-10 rounded-full bg-pr-blue text-white font-bold text-sm flex items-center justify-center shrink-0">${esc(getInitials(r.name))}</div>
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-pr-ink truncate">${esc(r.name)}</div>
+            <div class="text-xs text-pr-subtle truncate">${esc(r.alias)}</div>
+          </div>
+        </div>
+        <div class="text-center py-2">
+          <div class="text-xs text-pr-subtle">Disponible: ${fmtMoneyDec(state.profile.balance || 0)}</div>
+          <div id="tr-amt-disp" class="text-[36px] font-extrabold tabular-nums text-pr-ink mt-1">$ ${Number(state.trAmountStr).toLocaleString('es-AR')}</div>
+        </div>
+        <input id="tr-note" type="text" placeholder="Motivo / Concepto (opcional)" class="w-full bg-pr-bg rounded-2xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-pr-blue mb-3" />
+        <div class="grid grid-cols-3 gap-2 mb-4">
+          ${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k => `<button type="button" onclick="trPad('${k}')" class="py-3 rounded-2xl bg-pr-bg text-lg font-bold text-pr-ink tabular-nums active:scale-95">${k}</button>`).join('')}
+        </div>
+        <button id="btn-do-tr" onclick="execAtomicTransfer()" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm active:scale-[0.98]">Confirmar transferencia</button>
+      `);
+    };
+
+    window.trPad = (k) => {
+      if (k === '⌫') state.trAmountStr = state.trAmountStr.length > 1 ? state.trAmountStr.slice(0, -1) : '0';
+      else if (state.trAmountStr === '0') state.trAmountStr = k === '00' ? '0' : k;
+      else if (state.trAmountStr.length < 9) state.trAmountStr += k;
+      document.getElementById('tr-amt-disp').textContent = `$ ${Number(state.trAmountStr).toLocaleString('es-AR')}`;
+    };
+
+    window.execAtomicTransfer = async () => {
+      const r = state.trRecipient;
+      const amount = Number(state.trAmountStr);
+      const note = (document.getElementById('tr-note')?.value || '').trim() || 'Transferencia';
+      if (!amount || amount <= 0) return showToast('Ingresá un monto mayor a 0', 'error');
+      if (amount > (state.profile.balance || 0)) return showToast('Saldo insuficiente', 'error');
+
+      const btn = document.getElementById('btn-do-tr');
+      btn.disabled = true; btn.textContent = 'Transfiriendo...';
+      try {
+        const txId = 'PR' + Date.now();
+        const myRef = doc(db, 'users', state.user.uid);
+        const recRef = doc(db, 'users', r.uid);
+        let receiptObj = null;
+
+        await runTransaction(db, async (t) => {
+          // ALL GETs FIRST
+          const [sSnap, rSnap] = await Promise.all([t.get(myRef), t.get(recRef)]);
+          if (!rSnap.exists()) throw { message: 'La cuenta destinataria no existe.' };
+          const sData = sSnap.data();
+          const rData = rSnap.data();
+          if ((sData.balance || 0) < amount) throw { message: 'Saldo insuficiente.' };
+
+          // ALL WRITES AFTER
+          t.update(myRef, { balance: Number(sData.balance) - amount });
+          t.update(recRef, { balance: Number(rData.balance || 0) + amount });
+
+          const outTx = {
+            type: 'transfer_out', title: rData.name, counterpartyName: rData.name,
+            counterpartyAlias: rData.alias, counterpartyEmail: rData.email,
+            note, amount: -amount, status: 'approved', createdAt: serverTimestamp()
+          };
+          receiptObj = { id: txId, ...outTx, fromName: sData.name, fromAlias: sData.alias, fromEmail: sData.email };
+          t.set(doc(db, 'users', state.user.uid, 'transactions', txId), outTx);
+          t.set(doc(db, 'users', r.uid, 'transactions', txId), {
+            type: 'transfer_in', title: sData.name, counterpartyName: sData.name,
+            counterpartyAlias: sData.alias, counterpartyEmail: sData.email,
+            note, amount: amount, status: 'approved', createdAt: serverTimestamp()
+          });
+          t.set(doc(db, 'users', r.uid, 'notifications', txId), {
+            title: `Recibiste ${fmtMoney(amount)}`,
+            body: `${sData.name} (${sData.alias}) te transfirió${note ? ': ' + note : ''}.`,
+            read: false, createdAt: serverTimestamp()
+          });
+          t.set(doc(db, 'users', state.user.uid, 'contacts', r.uid), {
+            uid: r.uid, name: rData.name, alias: rData.alias, email: rData.email
+          }, { merge: true });
+        });
+
+        playConfirmTone();
+        showReceiptModal(receiptObj, true);
+      } catch (err) {
+        showToast(mapError(err), 'error');
+        btn.disabled = false; btn.textContent = 'Confirmar transferencia';
+      }
+    };
+
+    // --- COMPROBANTE ---
+    function showReceiptModal(tx, isNew = false) {
+      const amtStr = fmtMoneyDec(tx.amount);
+      openModal(`
+        <div class="text-center">
+          <div class="w-14 h-14 rounded-full ${isNew ? 'bg-pr-green text-white animate-pop' : 'bg-pr-blue text-white'} flex items-center justify-center mx-auto mb-3 text-2xl font-bold">✓</div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-pr-subtle">Comprobante virtual Pago Rápido</div>
+          <div class="text-[30px] font-extrabold tabular-nums text-pr-ink mt-1">${esc(amtStr)}</div>
+          <div class="text-xs font-semibold text-pr-green">Aprobada</div>
+          <div class="bg-pr-bg rounded-2xl p-4 mt-4 text-left flex flex-col gap-2 text-xs">
+            <div class="flex justify-between"><span class="text-pr-subtle">ID</span><span class="font-mono font-bold">${esc(tx.id)}</span></div>
+            <div class="flex justify-between"><span class="text-pr-subtle">Fecha</span><span class="font-semibold">${esc(fmtDate(tx.createdAt))}</span></div>
+            <div class="flex justify-between"><span class="text-pr-subtle">Contraparte</span><span class="font-bold">${esc(tx.counterpartyName || tx.title)}</span></div>
+            <div class="flex justify-between"><span class="text-pr-subtle">Alias</span><span class="font-semibold">${esc(tx.counterpartyAlias || '-')}</span></div>
+            <div class="flex justify-between"><span class="text-pr-subtle">Motivo</span><span class="font-semibold">${esc(tx.note || '-')}</span></div>
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button onclick="copyText('Comprobante Pago Rápido\\nID: ${esc(tx.id)}\\nMonto: ${esc(amtStr)}\\nPara: ${esc(tx.counterpartyName || tx.title)}\\nAlias: ${esc(tx.counterpartyAlias || '')}', 'Comprobante copiado')" class="flex-1 py-3 rounded-2xl bg-pr-blue text-white text-xs font-bold">Copiar comprobante</button>
+            <button onclick="closeModal()" class="px-5 py-3 rounded-2xl bg-pr-bg text-pr-ink text-xs font-bold">Listo</button>
+          </div>
+        </div>
+      `);
+    }
+    window.openReceiptModal = (id) => {
+      const tx = state.transactions.find(t => t.id === id);
+      if (tx) showReceiptModal(tx, false);
+    };
+
+    // --- 3. INGRESAR SALDO ---
+    window.openDepositModal = () => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-1">Ingresar saldo virtual</h3>
+        <p class="text-xs text-pr-muted mb-3">Acreditá saldo en tu cuenta o compartí tu alias para recibir.</p>
+        <input id="dep-amt" type="number" min="1" placeholder="Monto ($)" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-lg font-bold tabular-nums outline-none focus:ring-2 focus:ring-pr-blue mb-2.5" />
+        <div class="grid grid-cols-4 gap-2 mb-4">
+          ${[1000,5000,10000,50000].map(v => `<button onclick="document.getElementById('dep-amt').value=${v}" class="py-2 rounded-xl bg-pr-blueSoft text-pr-blueText text-xs font-bold tabular-nums">$${v/1000}k</button>`).join('')}
+        </div>
+        <button onclick="execDeposit()" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm mb-3 active:scale-[0.98]">Acreditar ahora</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="openAliasModal()" class="py-2.5 rounded-xl bg-pr-bg text-pr-ink text-xs font-bold">Ver mi Alias/CVU</button>
+          <button onclick="openQRModal('receive')" class="py-2.5 rounded-xl bg-pr-bg text-pr-ink text-xs font-bold">Cobrar con QR</button>
+        </div>
+      `);
+    };
+
+    window.execDeposit = async () => {
+      const amt = Number(document.getElementById('dep-amt').value);
+      if (!amt || amt <= 0) return showToast('Ingresá un monto válido', 'error');
+      try {
+        const ref = doc(db, 'users', state.user.uid);
+        await runTransaction(db, async (t) => {
+          const s = await t.get(ref);
+          const bal = Number(s.data()?.balance || 0);
+          t.update(ref, { balance: bal + amt });
+          t.set(doc(collection(db, 'users', state.user.uid, 'transactions')), {
+            type: 'credit', title: 'Carga de saldo virtual', note: 'Ingreso directo',
+            amount: amt, status: 'approved', counterpartyName: 'Pago Rápido',
+            counterpartyAlias: state.profile.alias, createdAt: serverTimestamp()
+          });
+        });
+        playConfirmTone();
+        showToast(`Se acreditaron ${fmtMoney(amt)}`, 'success');
+        closeModal();
+      } catch (err) {
+        showToast(mapError(err), 'error');
+      }
+    };
+
+    // --- 4. DÓLARES ---
+    window.openUsdModal = (mode) => {
+      const isBuy = mode === 'buy';
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-1">${isBuy ? 'Comprar' : 'Vender'} Dólares</h3>
+        <p class="text-xs text-pr-muted mb-3">Cotización: 1 US$ = $${USD_RATE.toLocaleString('es-AR')} · Disponible: ${isBuy ? fmtMoneyDec(state.profile.balance) : fmtMoneyDec(state.profile.usdBalance, 'US$')}</p>
+        <input id="usd-amt" type="number" min="1" step="0.01" placeholder="Cantidad en US$" oninput="document.getElementById('usd-eq').textContent = fmtMoney((Number(this.value)||0)*${USD_RATE})" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-lg font-bold tabular-nums outline-none focus:ring-2 focus:ring-pr-blue mb-2" />
+        <div class="text-xs text-pr-subtle mb-4">Equivalente en pesos: <strong id="usd-eq" class="text-pr-ink">$ 0</strong></div>
+        <button onclick="execUsdSwap('${mode}')" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm active:scale-[0.98]">${isBuy ? 'Confirmar compra' : 'Confirmar venta'}</button>
+      `);
+    };
+
+    window.execUsdSwap = async (mode) => {
+      const usd = Number(document.getElementById('usd-amt').value);
+      if (!usd || usd <= 0) return showToast('Ingresá una cantidad válida', 'error');
+      const ars = Math.round(usd * USD_RATE * 100) / 100;
+      const isBuy = mode === 'buy';
+      try {
+        const ref = doc(db, 'users', state.user.uid);
+        await runTransaction(db, async (t) => {
+          const s = await t.get(ref);
+          const bal = Number(s.data()?.balance || 0);
+          const uBal = Number(s.data()?.usdBalance || 0);
+          if (isBuy && bal < ars) throw { message: 'Saldo en pesos insuficiente.' };
+          if (!isBuy && uBal < usd) throw { message: 'Saldo en dólares insuficiente.' };
+          t.update(ref, { balance: isBuy ? bal - ars : bal + ars, usdBalance: isBuy ? uBal + usd : uBal - usd });
+          t.set(doc(collection(db, 'users', state.user.uid, 'transactions')), {
+            type: isBuy ? 'usd_buy' : 'usd_sell',
+            title: isBuy ? `Compra de US$ ${usd}` : `Venta de US$ ${usd}`,
+            note: `Cotización $${USD_RATE}`, amount: isBuy ? -ars : ars,
+            status: 'approved', createdAt: serverTimestamp()
+          });
+        });
+        playConfirmTone();
+        showToast(isBuy ? 'Compra realizada' : 'Venta realizada', 'success');
+        closeModal();
+      } catch (err) {
+        showToast(mapError(err), 'error');
+      }
+    };
+
+    // --- 5. RESERVAS ---
+    window.openCreateReservaModal = () => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-3">Nueva reserva / meta</h3>
+        <input id="res-title" type="text" placeholder="Nombre (ej: Viaje, PC)" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm mb-2.5 outline-none" />
+        <input id="res-goal" type="number" min="1" placeholder="Objetivo ($)" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold mb-4 outline-none" />
+        <button onclick="execCreateReserva()" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm">Crear reserva</button>
+      `);
+    };
+
+    window.execCreateReserva = async () => {
+      const title = document.getElementById('res-title').value.trim();
+      const goal = Number(document.getElementById('res-goal').value);
+      if (!title || !goal || goal <= 0) return showToast('Completá nombre y objetivo', 'error');
+      await addDoc(collection(db, 'users', state.user.uid, 'reserves'), { title, goal, saved: 0, createdAt: serverTimestamp() });
+      showToast('Reserva creada', 'success');
+      closeModal();
+    };
+
+    window.openQuickReservaMove = (dir) => {
+      if (!state.reserves.length) return openCreateReservaModal();
+      const isIn = dir === 'in';
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-3">${isIn ? 'Ingresar a' : 'Retirar de'} reserva</h3>
+        <select id="res-sel" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold mb-2.5 outline-none">
+          ${state.reserves.map(r => `<option value="${esc(r.id)}">${esc(r.title)} (${fmtMoney(r.saved)})</option>`).join('')}
+        </select>
+        <input id="res-mv-amt" type="number" min="1" placeholder="Monto ($)" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold mb-4 outline-none" />
+        <button onclick="execMoveReserva('${dir}')" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm">Confirmar</button>
+      `);
+    };
+
+    window.execMoveReserva = async (dir) => {
+      const resId = document.getElementById('res-sel').value;
+      const amt = Number(document.getElementById('res-mv-amt').value);
+      if (!amt || amt <= 0) return showToast('Ingresá un monto válido', 'error');
+      const isIn = dir === 'in';
+      try {
+        await runTransaction(db, async (t) => {
+          const uRef = doc(db, 'users', state.user.uid);
+          const rRef = doc(db, 'users', state.user.uid, 'reserves', resId);
+          const [uSnap, rSnap] = await Promise.all([t.get(uRef), t.get(rRef)]);
+          const bal = Number(uSnap.data()?.balance || 0);
+          const saved = Number(rSnap.data()?.saved || 0);
+          if (isIn && bal < amt) throw { message: 'Saldo insuficiente.' };
+          if (!isIn && saved < amt) throw { message: 'Saldo insuficiente en la reserva.' };
+          t.update(uRef, { balance: isIn ? bal - amt : bal + amt });
+          t.update(rRef, { saved: isIn ? saved + amt : saved - amt });
+          t.set(doc(collection(db, 'users', state.user.uid, 'transactions')), {
+            type: isIn ? 'reserve_in' : 'reserve_out',
+            title: `Reserva: ${rSnap.data().title}`,
+            note: isIn ? 'Guardado en meta' : 'Retiro a disponible',
+            amount: isIn ? -amt : amt, status: 'approved', createdAt: serverTimestamp()
+          });
+        });
+        showToast('Movimiento realizado', 'success');
+        closeModal();
+      } catch (err) { showToast(mapError(err), 'error'); }
+    };
+
+    // --- 6. RENDIMIENTOS ---
+    window.toggleYieldEnabled = async () => {
+      const next = state.profile.yieldEnabled === false;
+      await updateDoc(doc(db, 'users', state.user.uid), { yieldEnabled: next });
+      showToast(next ? 'Rendimientos activados' : 'Rendimientos pausados', 'info');
+    };
+
+    window.claimDailyYield = async () => {
+      const today = todayISO();
+      if (state.profile.lastYieldDate === today) return showToast('Ya acreditaste el rendimiento de hoy', 'info');
+      const earn = Math.max(0.01, Math.round((((state.profile.balance || 0) * TNA) / 365) * 100) / 100);
+      try {
+        const ref = doc(db, 'users', state.user.uid);
+        await runTransaction(db, async (t) => {
+          const s = await t.get(ref);
+          const bal = Number(s.data()?.balance || 0);
+          t.update(ref, { balance: bal + earn, lastYieldDate: today });
+          t.set(doc(collection(db, 'users', state.user.uid, 'transactions')), {
+            type: 'yield', title: 'Rendimiento diario', note: 'TNA 34% estimado',
+            amount: earn, status: 'approved', createdAt: serverTimestamp()
+          });
+        });
+        playConfirmTone();
+        showToast(`Se acreditaron +${fmtMoneyDec(earn)}`, 'success');
+      } catch (err) { showToast(mapError(err), 'error'); }
+    };
+
+    // --- 7. TARJETA DE CRÉDITO ---
+    window.toggleCardFrozen = async () => {
+      const next = !state.profile.cardFrozen;
+      await updateDoc(doc(db, 'users', state.user.uid), { cardFrozen: next });
+      showToast(next ? 'Tarjeta congelada' : 'Tarjeta reactivada', 'info');
+    };
+
+    window.saveCardLimit = async (val) => {
+      await updateDoc(doc(db, 'users', state.user.uid), { creditLimit: Number(val) });
+      showToast('Límite actualizado', 'success');
+    };
+
+    window.openAdvancePaymentModal = () => {
+      const used = Number(state.profile.creditUsed || 0);
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-1">Adelantar pago</h3>
+        <p class="text-xs text-pr-muted mb-3">Resumen actual: <strong>${fmtMoney(used)}</strong> · Disponible: ${fmtMoneyDec(state.profile.balance)}</p>
+        <input id="adv-amt" type="number" min="1" value="${used > 0 ? used : ''}" placeholder="Monto a pagar ($)" class="w-full bg-pr-bg rounded-2xl px-4 py-3.5 text-lg font-bold mb-4 outline-none" />
+        <button onclick="execAdvancePayment()" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm">Pagar ahora</button>
+      `);
+    };
+
+    window.execAdvancePayment = async () => {
+      const amt = Number(document.getElementById('adv-amt').value);
+      if (!amt || amt <= 0) return showToast('Ingresá un monto válido', 'error');
+      try {
+        const ref = doc(db, 'users', state.user.uid);
+        await runTransaction(db, async (t) => {
+          const s = await t.get(ref);
+          const bal = Number(s.data()?.balance || 0);
+          const used = Number(s.data()?.creditUsed || 0);
+          if (bal < amt) throw { message: 'Saldo insuficiente.' };
+          const pay = Math.min(amt, used);
+          if (pay <= 0) throw { message: 'No tenés deuda en el resumen.' };
+          t.update(ref, { balance: bal - pay, creditUsed: used - pay });
+          t.set(doc(collection(db, 'users', state.user.uid, 'transactions')), {
+            type: 'card_pay', title: 'Pago tarjeta de crédito', note: 'Adelanto de resumen',
+            amount: -pay, status: 'approved', createdAt: serverTimestamp()
+          });
+          t.set(doc(collection(db, 'users', state.user.uid, 'cardTransactions')), {
+            title: 'Pago recibido', amount: -pay, createdAt: serverTimestamp()
+          });
+        });
+        playConfirmTone();
+        showToast('Pago acreditado', 'success');
+        closeModal();
+      } catch (err) { showToast(mapError(err), 'error'); }
+    };
+
+    window.openInstallmentModal = () => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-1">Simular compra en cuotas</h3>
+        <p class="text-xs text-pr-muted mb-3">Cargá una compra virtual en cuotas sin interés.</p>
+        <input id="inst-title" type="text" placeholder="Descripción (ej: Auriculares)" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm mb-2.5 outline-none" />
+        <input id="inst-amt" type="number" min="1" placeholder="Monto total ($)" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold mb-2.5 outline-none" />
+        <select id="inst-q" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold mb-4 outline-none">
+          <option value="1">1 cuota sin interés</option>
+          <option value="3" selected>3 cuotas sin interés</option>
+          <option value="6">6 cuotas sin interés</option>
+          <option value="12">12 cuotas sin interés</option>
+        </select>
+        <button onclick="execInstallment()" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white font-bold text-sm">Cargar compra</button>
+      `);
+    };
+
+    window.execInstallment = async () => {
+      if (state.profile.cardFrozen) return showToast('Tu tarjeta está congelada', 'error');
+      const title = document.getElementById('inst-title').value.trim() || 'Compra en Pago Rápido';
+      const amt = Number(document.getElementById('inst-amt').value);
+      const q = Number(document.getElementById('inst-q').value);
+      if (!amt || amt <= 0) return showToast('Ingresá un monto válido', 'error');
+      try {
+        const ref = doc(db, 'users', state.user.uid);
+        await runTransaction(db, async (t) => {
+          const s = await t.get(ref);
+          const d = s.data();
+          const avail = (d.creditLimit || 600000) - (d.creditUsed || 0);
+          if (amt > avail) throw { message: 'Supera tu límite disponible.' };
+          t.update(ref, { creditUsed: (d.creditUsed || 0) + amt });
+          t.set(doc(collection(db, 'users', state.user.uid, 'cardTransactions')), {
+            title, amount: amt, installments: q, createdAt: serverTimestamp()
+          });
+          t.set(doc(collection(db, 'users', state.user.uid, 'transactions')), {
+            type: 'card_buy', title: `Tarjeta: ${title}`, note: `${q} cuotas sin interés`,
+            amount: -amt, status: 'approved', createdAt: serverTimestamp()
+          });
+        });
+        playConfirmTone();
+        showToast('Compra cargada al resumen', 'success');
+        closeModal();
+      } catch (err) { showToast(mapError(err), 'error'); }
+    };
+
+    // --- 8. QR REAL ---
+    window.openQRModal = (tab = 'scan') => {
+      openModal(`
+        <div class="grid grid-cols-2 gap-1 bg-pr-bg p-1 rounded-full mb-4">
+          <button onclick="switchQRTab('scan')" id="qrt-scan" class="py-2 rounded-full text-xs font-bold">Escanear</button>
+          <button onclick="switchQRTab('receive')" id="qrt-receive" class="py-2 rounded-full text-xs font-bold">Mi QR / Cobrar</button>
+        </div>
+        <div id="qr-panel-scan">
+          <div id="qr-reader" class="w-full rounded-2xl overflow-hidden bg-pr-ink min-h-[210px] mb-3"></div>
+          <div class="flex gap-2">
+            <input id="qr-manual" type="text" placeholder="Pegar código PRPAY:... o alias" class="flex-1 bg-pr-bg rounded-xl px-3.5 py-2.5 text-xs outline-none" />
+            <button onclick="handleQRCode(document.getElementById('qr-manual').value)" class="px-4 py-2.5 rounded-xl bg-pr-blue text-white text-xs font-bold">Ir</button>
+          </div>
+        </div>
+        <div id="qr-panel-receive" class="hidden text-center">
+          <div class="inline-block bg-pr-bg p-4 rounded-2xl mb-3"><div id="qr-output" class="bg-white p-2.5 rounded-xl"></div></div>
+          <div class="text-sm font-bold text-pr-ink">${esc(state.profile.alias)}</div>
+          <input id="qr-cobro-amt" type="number" oninput="renderMyQR()" placeholder="Monto a cobrar (opcional)" class="w-full bg-pr-bg rounded-xl px-4 py-2.5 text-xs font-bold mt-3 mb-3 outline-none text-center" />
+          <button onclick="copyText('PRPAY:${esc(state.profile.alias)}:' + (document.getElementById('qr-cobro-amt').value||''), 'Código QR copiado')" class="w-full py-3 rounded-2xl bg-pr-blue text-white text-xs font-bold">Copiar código de cobro</button>
+        </div>
+      `);
+      switchQRTab(tab);
+    };
+
+    window.switchQRTab = (t) => {
+      const isScan = t === 'scan';
+      document.getElementById('qr-panel-scan').classList.toggle('hidden', !isScan);
+      document.getElementById('qr-panel-receive').classList.toggle('hidden', isScan);
+      document.getElementById('qrt-scan').className = `py-2 rounded-full text-xs font-bold ${isScan ? 'bg-white text-pr-ink shadow-sm' : 'text-pr-muted'}`;
+      document.getElementById('qrt-receive').className = `py-2 rounded-full text-xs font-bold ${!isScan ? 'bg-white text-pr-ink shadow-sm' : 'text-pr-muted'}`;
+      if (isScan && window.Html5Qrcode) {
+        const sc = new window.Html5Qrcode('qr-reader');
+        state.qrScanner = sc;
+        sc.start({ facingMode: 'environment' }, { fps: 10, qrbox: 190 }, (txt) => { stopQRScanner(); handleQRCode(txt); }, () => {})
+          .catch(() => { document.getElementById('qr-reader').innerHTML = `<div class="p-8 text-center text-xs text-white/70">Cámara no disponible. Usá el campo de abajo.</div>`; });
+      } else {
+        stopQRScanner();
+        renderMyQR();
+      }
+    };
+
+    window.renderMyQR = () => {
+      const box = document.getElementById('qr-output');
+      if (!box || !window.QRCode) return;
+      const amt = document.getElementById('qr-cobro-amt')?.value || '';
+      box.innerHTML = '';
+      new window.QRCode(box, { text: `PRPAY:${state.profile.alias}:${amt}`, width: 170, height: 170 });
+    };
+
+    window.handleQRCode = (raw) => {
+      const txt = String(raw || '').trim();
+      if (!txt) return;
+      if (txt.startsWith('PRPAY:')) {
+        const [, alias, amt] = txt.split(':');
+        return openTransferModal(alias, amt || '');
+      }
+      openTransferModal(txt);
+    };
+
+    // --- 9. SEARCH, NOTIFICATIONS, CONTACTS, SPLIT, ACCOUNT, PR+ ---
+    window.openSearchModal = () => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-2">Buscar</h3>
+        <input id="global-q" type="text" placeholder="Email, alias, movimiento o herramienta" oninput="runGlobalSearch(this.value)" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-pr-blue mb-3" />
+        <div id="global-res" class="flex flex-col gap-2 text-xs text-pr-subtle">Escribí para buscar...</div>
+      `);
+    };
+
+    window.runGlobalSearch = (q) => {
+      const val = q.trim().toLowerCase();
+      const box = document.getElementById('global-res');
+      if (!val) { box.innerHTML = 'Escribí para buscar...'; return; }
+      const tools = [
+        { k: 'alias cambiar cvu', label: 'Tus alias y CVU', fn: 'openAliasModal()' },
+        { k: 'transferir enviar plata', label: 'Transferir', fn: 'openTransferModal()' },
+        { k: 'dolares comprar vender', label: 'Dólares', fn: "closeModal(); setMainCardTab('dolares')" },
+        { k: 'reservas metas', label: 'Reservas', fn: "closeModal(); setMainCardTab('reservas')" },
+        { k: 'tarjeta cuotas', label: 'Tarjeta de crédito', fn: "closeModal(); switchBottomTab('card')" },
+        { k: 'qr pagar cobrar', label: 'Código QR', fn: "openQRModal('scan')" },
+      ].filter(t => t.k.includes(val) || t.label.toLowerCase().includes(val));
+      const txs = state.transactions.filter(t => `${t.title} ${t.counterpartyAlias} ${t.note}`.toLowerCase().includes(val)).slice(0, 4);
+
+      box.innerHTML = `
+        <button onclick="openTransferModal('${esc(q)}')" class="p-3 rounded-xl bg-pr-blueSoft text-pr-blueText font-bold text-left">Buscar "${esc(q)}" para transferir →</button>
+        ${tools.map(t => `<button onclick="${t.fn}" class="p-3 rounded-xl bg-pr-bg text-pr-ink font-semibold text-left">${esc(t.label)}</button>`).join('')}
+        ${txs.map(t => `<button onclick="openReceiptModal('${esc(t.id)}')" class="p-3 rounded-xl bg-white border border-slate-100 text-left flex justify-between"><span class="font-semibold text-pr-ink">${esc(t.title)}</span><span class="font-bold">${fmtMoney(t.amount)}</span></button>`).join('')}
+      `;
+    };
+
+    window.openNotificationsModal = () => {
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-lg font-extrabold text-pr-ink">Notificaciones</h3>
+          <button onclick="markAllNotifsRead()" class="text-xs font-bold text-pr-blue">Marcar leídas</button>
+        </div>
+        <div class="flex flex-col gap-2">
+          ${state.notifications.length ? state.notifications.map(n => `
+            <div class="p-3.5 rounded-2xl ${n.read ? 'bg-pr-bg' : 'bg-pr-blueSoft'}">
+              <div class="text-xs font-bold text-pr-ink">${esc(n.title)}</div>
+              <div class="text-xs text-pr-muted mt-0.5">${esc(n.body)}</div>
+              <div class="text-[10px] text-pr-subtle mt-1">${esc(fmtDate(n.createdAt))}</div>
+            </div>
+          `).join('') : `<div class="py-6 text-center text-xs text-pr-subtle">Sin notificaciones</div>`}
+        </div>
+      `);
+    };
+
+    window.markAllNotifsRead = async () => {
+      const unread = state.notifications.filter(n => !n.read);
+      await Promise.all(unread.map(n => updateDoc(doc(db, 'users', state.user.uid, 'notifications', n.id), { read: true })));
+      showToast('Todas marcadas como leídas', 'success');
+    };
+
+    window.openContactsModal = () => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-3">Contactos</h3>
+        <div class="flex gap-2 mb-3">
+          <input id="ct-add-input" type="text" placeholder="Agregar por Email o Alias" class="flex-1 bg-pr-bg rounded-xl px-3.5 py-2.5 text-xs outline-none" />
+          <button onclick="addContactByQuery()" class="px-4 py-2.5 rounded-xl bg-pr-blue text-white text-xs font-bold">Agregar</button>
+        </div>
+        <div class="flex flex-col gap-2">
+          ${state.contacts.length ? state.contacts.map(c => `
+            <div class="bg-pr-bg rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-pr-ink truncate">${esc(c.name)}</div>
+                <div class="text-xs text-pr-subtle truncate">${esc(c.alias)}</div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button onclick="pickRecipientByUid('${esc(c.uid || c.id)}')" class="px-3 py-1.5 rounded-xl bg-pr-blue text-white text-xs font-bold">Enviar</button>
+                <button onclick="deleteContact('${esc(c.id)}')" class="px-2.5 py-1.5 rounded-xl bg-pr-redSoft text-pr-red text-xs font-bold">✕</button>
+              </div>
+            </div>
+          `).join('') : `<div class="py-6 text-center text-xs text-pr-subtle">Sin contactos guardados</div>`}
+        </div>
+      `);
+    };
+
+    window.addContactByQuery = async () => {
+      const q = document.getElementById('ct-add-input').value.trim();
+      const u = await findUserByIdentifier(q);
+      if (!u || u.uid === state.user.uid) return showToast('Cuenta no encontrada', 'error');
+      await setDoc(doc(db, 'users', state.user.uid, 'contacts', u.uid), { uid: u.uid, name: u.name, alias: u.alias, email: u.email });
+      showToast('Contacto agregado', 'success');
+      openContactsModal();
+    };
+
+    window.deleteContact = async (id) => {
+      await deleteDoc(doc(db, 'users', state.user.uid, 'contacts', id));
+      openContactsModal();
+    };
+
+    window.openSplitModal = () => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-3">Dividir gasto</h3>
+        <input id="sp-desc" type="text" placeholder="Descripción (ej: Cena)" class="w-full bg-pr-bg rounded-2xl px-4 py-3 text-sm mb-2.5 outline-none" />
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <input id="sp-tot" type="number" oninput="document.getElementById('sp-each').textContent=fmtMoney((Number(this.value)||0)/Math.max(1,Number(document.getElementById('sp-ppl').value)||1))" placeholder="Total ($)" class="bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold outline-none" />
+          <input id="sp-ppl" type="number" min="2" value="2" oninput="document.getElementById('sp-each').textContent=fmtMoney((Number(document.getElementById('sp-tot').value)||0)/Math.max(1,Number(this.value)||1))" class="bg-pr-bg rounded-2xl px-4 py-3 text-sm font-bold outline-none" />
+        </div>
+        <div class="bg-pr-blueSoft rounded-2xl p-4 text-center mb-4">
+          <div class="text-xs text-pr-blueText font-semibold">Le toca a cada uno</div>
+          <div id="sp-each" class="text-[28px] font-extrabold text-pr-ink tabular-nums">$ 0</div>
+        </div>
+        <button onclick="copyText('Pago Rápido · ' + (document.getElementById('sp-desc').value||'Gasto') + ': ' + document.getElementById('sp-each').textContent + ' c/u. Alias: ${esc(state.profile.alias)}', 'Copiado para WhatsApp')" class="w-full py-3.5 rounded-2xl bg-pr-blue text-white text-xs font-bold">Copiar para WhatsApp</button>
+      `);
+    };
+
+    window.openAccountDetailModal = () => {
+      openModal(`
+        <h3 class="text-lg font-extrabold text-pr-ink mb-3">Detalle de tu cuenta</h3>
+        <div class="flex flex-col gap-2 text-xs">
+          <div class="bg-pr-bg p-3.5 rounded-2xl flex justify-between"><span class="text-pr-subtle">Titular</span><span class="font-bold">${esc(state.profile.name)}</span></div>
+          <div class="bg-pr-bg p-3.5 rounded-2xl flex justify-between"><span class="text-pr-subtle">Email</span><span class="font-bold">${esc(state.profile.email)}</span></div>
+          <div class="bg-pr-bg p-3.5 rounded-2xl flex justify-between"><span class="text-pr-subtle">Alias</span><span class="font-bold text-pr-blue">${esc(state.profile.alias)}</span></div>
+          <div class="bg-pr-bg p-3.5 rounded-2xl flex justify-between"><span class="text-pr-subtle">CVU</span><span class="font-mono font-bold">${esc(state.profile.cvu)}</span></div>
+        </div>
+        <button onclick="openAliasModal()" class="w-full mt-4 py-3 rounded-2xl bg-pr-blue text-white text-xs font-bold">Cambiar alias</button>
+      `);
+    };
+
+    window.openPRPlusModal = () => {
+      openModal(`
+        <div class="text-center mb-4">
+          <span class="pr-plus-badge text-white text-sm font-extrabold px-4 py-1 rounded-full">PR+</span>
+          <h3 class="text-lg font-extrabold text-pr-ink mt-3">Beneficios de tu cuenta</h3>
+        </div>
+        <div class="flex flex-col gap-2.5 text-xs mb-4">
+          <div class="bg-pr-bg p-3.5 rounded-2xl font-semibold">✓ Rendimientos diarios activos (TNA 34% estimado)</div>
+          <div class="bg-pr-bg p-3.5 rounded-2xl font-semibold">✓ 3 cuotas sin interés en Pago Rápido</div>
+          <div class="bg-pr-bg p-3.5 rounded-2xl font-semibold">✓ Transferencias instantáneas sin costo</div>
+          <div class="bg-pr-bg p-3.5 rounded-2xl font-semibold">✓ Email vinculado: ${esc(state.profile.email)}</div>
+        </div>
+        <button onclick="closeModal()" class="w-full py-3 rounded-2xl bg-pr-blue text-white text-xs font-bold">Entendido</button>
+      `);
+    };
+
+    window.saveProfileName = async () => {
+      const name = document.getElementById('prof-name-input').value.trim();
+      if (name.length < 2) return showToast('Ingresá un nombre válido', 'error');
+      const firstName = name.split(/\s+/)[0] || name;
+      await updateProfile(auth.currentUser, { displayName: name });
+      await updateDoc(doc(db, 'users', state.user.uid), { name, firstName });
+      showToast('Nombre actualizado', 'success');
+    };
+  </script>
+</body>
+</html>
